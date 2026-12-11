@@ -74,7 +74,7 @@ Use one canonical handoff per scope. Optional timestamped snapshots are secondar
 
 ## Resume Prompt
 
-Continue this project from the shared HANDOFF document. First verify the repo still matches the notes, then execute the first unfinished next action. Do not reopen already-settled design direction unless the user or current repo state invalidates it.
+Continue this project from the shared HANDOFF document. First verify the repo still matches the notes. When taking over from another machine or agent, verify any change the first unfinished action depends on in the relevant checkout. If it is missing or unverified, flag that action as blocked. Otherwise execute it. Do not reopen already-settled design direction unless the user or current repo state invalidates it.
 ```
 
 ## Workspace Handoff
@@ -120,7 +120,7 @@ Continue this project from the shared HANDOFF document. First verify the repo st
 
 ## Resume Prompt
 
-Continue this workspace from the shared HANDOFF document. First identify the active workstream or active repo set, then verify only those related repositories before editing. After verification, execute the first unfinished next action instead of reopening already-settled direction unless the user or repo state invalidates it. Use a workspace-wide scan only when the task truly spans the whole workspace.
+Continue this workspace from the shared HANDOFF document. First identify the active workstream or active repo set, then verify only those related repositories before editing. When taking over from another machine or agent, verify any change the first unfinished action depends on in the relevant checkout. If it is missing or unverified, flag that action as blocked. Otherwise execute it instead of reopening already-settled direction unless the user or repo state invalidates it. Use a workspace-wide scan only when the task truly spans the whole workspace.
 ```
 
 ## Workstream Handoff
@@ -194,7 +194,7 @@ Continue this workspace from the shared HANDOFF document. First identify the act
 
 ## Resume Prompt
 
-Continue this workstream from the shared HANDOFF document. First verify the involved repositories still match the notes, then execute the first unfinished next action. Do not reopen already-settled design direction unless the user or current repo state invalidates it.
+Continue this workstream from the shared HANDOFF document. First verify the involved repositories still match the notes. When taking over from another machine or agent, verify any change the first unfinished action depends on in the relevant checkout. If it is missing or unverified, flag that action as blocked. Otherwise execute it. Do not reopen already-settled design direction unless the user or current repo state invalidates it.
 ```
 
 ## Workstream Overview

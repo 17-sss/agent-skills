@@ -45,6 +45,10 @@ In mixed multi-repo workspaces, do not assume `workspace root` means `scan every
 
 6. If the codebase drifted from the handoff, call it out and correct the handoff before relying on it.
 
+### Taking over on another machine or as another agent
+
+For example, suppose the first action is to run the form tests. If the fix is uncommitted, the outgoing agent can write in the current-state section: “The empty-email guard in `src/form.ts` exists only in the laptop’s `form-fix` worktree.” The receiving agent checks for that guard in the checkout where the tests will run. A matching branch name or a clean staleness report cannot establish that the edit arrived. For committed work, a commit containing the fix can serve as the reference. Older notes may omit the source worktree. If the guard is present, run the tests. If it is absent or cannot be verified, record the blocker and any known source. Keep independent queued work available.
+
 ### Workspace Resume Narrowing
 
 When resuming from a parent folder that contains multiple unrelated repositories, prefer the active workstream or the repositories named in the active handoff over a parent-folder-wide stale check.

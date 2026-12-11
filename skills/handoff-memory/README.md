@@ -45,7 +45,9 @@ Path resolution and validation still work outside Git, but freshness checks are 
 
 In mixed workspaces, `check_staleness.py` does not blindly scan every child repo by default. It first resolves the selected workstream or active repo set from the resume target and index. Use `--workspace-wide` only when you truly want the whole parent folder.
 
-On resume requests, the intended flow is: verify, then execute the first unfinished next action. Fresh exploration is fine only when the handoff is stale, ambiguous, contradicted by the repo, or the user explicitly asks to rethink the plan.
+When another machine or agent takes over, record where the first action’s required changes live and verify them in the receiving checkout before starting that action.
+
+On resume, execute the first unfinished action whose prerequisites are satisfied. Record any blocked action in the handoff. Fresh exploration is fine only when the handoff is stale, ambiguous, contradicted by the repo, or the user explicitly asks to rethink the plan.
 
 ## Scope Model
 

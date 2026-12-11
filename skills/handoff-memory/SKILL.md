@@ -54,6 +54,8 @@ Use `_memory/INDEX.json` as the lightweight workstream index. Companion `WORKSPA
 
 3. Update the current truth, not a transcript. Keep `TL;DR`, `Current Objective`, `Next Actions`, validation state, risks, and the smallest useful quick-reference set current.
 
+   If another machine or agent will take over and the first unfinished action depends on a specific change, record the repo, where that change lives, and how to recognize it.
+
 4. Validate before ending the session:
 
    ```bash
@@ -78,7 +80,9 @@ Use `_memory/INDEX.json` as the lightweight workstream index. Companion `WORKSPA
 
 3. Compare the notes with current repository evidence and call out drift. In mixed workspaces, validate only the selected workstream or repositories named by the handoff unless the user explicitly asks for `--workspace-wide` status.
 
-4. Execute the first unfinished `Next Actions` item. Explore only as needed to complete it; do not replace a still-valid handoff with a fresh design pass.
+   When taking over from another machine or agent, verify any change the first unfinished action depends on in the checkout that will run it. Older notes may omit the source location. Use the change itself as evidence when available.
+
+4. Execute the first unfinished `Next Actions` item when its prerequisites are met. If a required change is missing or cannot be verified, record what is missing and its source if known. Defer that item and continue any independent, authorized action already in the queue. Explore only as needed to complete it; do not replace a still-valid handoff with a fresh design pass.
 
 5. Refresh and validate the canonical handoff again when material state changed.
 

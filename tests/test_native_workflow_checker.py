@@ -81,6 +81,7 @@ class NativeWorkflowCheckerTest(unittest.TestCase):
             set(checker.INDEPENDENCE_VALIDATED_SKILL_NAMES),
             {
                 *checker.NATIVE_WORKFLOW_SKILL_NAMES,
+                "commit-history-cleanup",
                 "minimal",
                 "project-docs",
             },
@@ -90,6 +91,7 @@ class NativeWorkflowCheckerTest(unittest.TestCase):
             {
                 "audio-asset-generator",
                 "commit-helper",
+                "commit-history-cleanup",
                 "completion-loop",
                 "design-loop",
                 "github-pr-publish",
@@ -121,6 +123,7 @@ class NativeWorkflowCheckerTest(unittest.TestCase):
                 "github-pr-review",
                 "github-pr-publish",
                 "commit-helper",
+                "commit-history-cleanup",
                 "minimal",
             },
         )

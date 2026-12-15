@@ -1,0 +1,6 @@
+interface:
+  display_name: "Commit History Cleanup"
+  short_description: "Review branch history and fold related follow-up commits"
+  default_prompt: "Use $commit-history-cleanup to review this branch for overlapping commits and explain what to keep or fold. Leave history unchanged."
+policy:
+  allow_implicit_invocation: false

@@ -29,6 +29,7 @@ Keep runtime compatibility separate from display grouping. Codex-dependent workf
 | Git Workflow | Cross-agent | `github-pr-review` | Uses `gh`, local Git, tests, and GitHub REST or GraphQL APIs |
 | Git Workflow | Cross-agent | `github-pr-publish` | Uses `gh`, local Git, and GitHub REST APIs |
 | Git Workflow | Cross-agent | `commit-helper` | Uses local Git and package-local Python helpers |
+| Git Workflow | Cross-agent | `commit-history-cleanup` | Uses local Git and a Python standard-library helper to preview and verify selective interactive rebases |
 
 The `.claude-plugin/marketplace.json` file mirrors the display groups in this table for the `skills` CLI. The CLI title-cases plugin names such as `git-workflow` and `project-memory` and displays one group per skill. These labels do not restrict which agent a user can choose and do not determine the destination directory.
 

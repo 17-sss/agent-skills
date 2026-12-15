@@ -35,12 +35,14 @@ NATIVE_WORKFLOW_SKILL_NAMES = (
 )
 INDEPENDENCE_VALIDATED_SKILL_NAMES = (
     *NATIVE_WORKFLOW_SKILL_NAMES,
+    "commit-history-cleanup",
     "minimal",
     "project-docs",
 )
 INSTALLABLE_SKILL_NAMES = (
     "audio-asset-generator",
     "commit-helper",
+    "commit-history-cleanup",
     "completion-loop",
     "design-loop",
     "github-pr-publish",
@@ -105,6 +107,7 @@ CROSS_AGENT_SKILL_NAMES = (
     "github-pr-review",
     "github-pr-publish",
     "commit-helper",
+    "commit-history-cleanup",
     "minimal",
 )
 TUI_SKILL_GROUPS = {
@@ -112,7 +115,7 @@ TUI_SKILL_GROUPS = {
     "design": ("design-loop", "visual-match"),
     "execution": ("minimal", "completion-loop"),
     "experimental": ("audio-asset-generator", "godot-dev-loop"),
-    "git-workflow": ("commit-helper", "github-pr-review", "github-pr-publish"),
+    "git-workflow": ("commit-helper", "commit-history-cleanup", "github-pr-review", "github-pr-publish"),
     "planning": ("spec-interview",),
     "project-memory": ("handoff-memory", "project-chronicle", "project-docs"),
 }

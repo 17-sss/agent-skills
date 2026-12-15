@@ -22,7 +22,7 @@ The selection screen separates Codex-dependent workflows from shared skills grou
 - `Planning`: requirements interviews and specification preparation
 - `Execution`: approved implementation with evidence-led verification and capability-gated independent review
 - `Design`: interface implementation, refinement, and reference matching
-- `Git Workflow`: commits, pull request publication, and PR review
+- `Git Workflow`: commit creation, branch history cleanup, pull request publication, and PR review
 - `Project Memory`: project documentation, current handoffs and long-term project history
 - `Experimental`: skills still being validated, currently `audio-asset-generator` and `godot-dev-loop`; behavior and interfaces may change
 
@@ -70,6 +70,7 @@ Start a new agent task after installation so the refreshed skill discovery resul
 | Git Workflow | Shared | [`github-pr-review`](skills/github-pr-review/SKILL.md) | Reviewing a PR with `gh` and GitHub APIs and optionally posting the review |
 | Git Workflow | Shared | [`github-pr-publish`](skills/github-pr-publish/SKILL.md) | Safely pushing the current branch and publishing a pull request |
 | Git Workflow | Shared | [`commit-helper`](skills/commit-helper/SKILL.md) | Creating a commit that matches repository rules and staged changes |
+| Git Workflow | Shared | [`commit-history-cleanup`](skills/commit-history-cleanup/SKILL.md) | Reviewing branch history and folding only redundant follow-ups |
 | Codex | Codex-native | [`reviewed-plan`](skills/reviewed-plan/SKILL.md) | Producing an implementation plan reviewed by Planner, Architect, and Critic |
 | Codex | Codex-native | [`milestone-runner`](skills/milestone-runner/SKILL.md) | Executing large work as resumable, sequential milestones |
 | Codex | Codex-native | [`review-gate`](skills/review-gate/SKILL.md) | Running a strict two-lane gate before a high-risk change is published or merged |
@@ -248,6 +249,19 @@ Usage example:
 Use $commit-helper to inspect this repository's commit rules and staged changes, then create the local commit. Do not push.
 ```
 
+### commit-history-cleanup
+
+Review a branch for follow-up fixes that belong with an earlier change. Keep independent work separate and recommend leaving the history alone when it already reads well.
+
+- Preview which commits to keep, fix up or squash, with reasons based on their patches and the team's review process.
+- When authorized, back up the original tip, rewrite locally and verify the final tree and commit sequence. Publishing requires a separate request.
+
+Usage example:
+
+```text
+Use $commit-history-cleanup to review this branch against origin/main. Show which follow-ups belong together and why. Leave the history unchanged.
+```
+
 ### minimal
 
 Choose the smallest correct implementation for accepted behavior without reducing the requirement itself.
@@ -348,7 +362,7 @@ Use $review-gate as the final pre-PR gate for this high-risk change. Keep the wo
 - Installing one skill must be sufficient for its core workflow to run.
 - Optional workflow handoffs are recommendations only. A skill may name only a downstream workflow advertised in the current task's available-skill inventory; when that inventory or the best-fit skill is unavailable, it makes no suggestion.
 - Shared skills follow their own invocation policy; specify `$skill-name` for reproducible explicit invocation.
-- The three Codex-dependent workflows, plus the high-control shared `audio-asset-generator`, `spec-interview`, `minimal`, `completion-loop`, `visual-match`, and `godot-dev-loop` workflows, set `allow_implicit_invocation: false` and must be invoked explicitly.
+- The three Codex-dependent workflows, plus the high-control shared `audio-asset-generator`, `spec-interview`, `minimal`, `completion-loop`, `visual-match`, `commit-history-cleanup`, and `godot-dev-loop` workflows, set `allow_implicit_invocation: false` and must be invoked explicitly.
 - When an optional plugin or tool is unavailable, prefer repository-native tools and safe fallbacks.
 - Invoking a skill does not grant approval for external publishing, pushes, environment installation, or destructive actions.
 

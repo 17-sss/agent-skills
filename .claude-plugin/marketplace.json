@@ -39,6 +39,7 @@
       "source": "./",
       "skills": [
         "./skills/commit-helper",
+        "./skills/commit-history-cleanup",
         "./skills/github-pr-review",
         "./skills/github-pr-publish"
       ]

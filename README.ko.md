@@ -22,7 +22,7 @@ npx skills add https://github.com/17-sss/agent-skills
 - `Planning`: 요구사항 인터뷰와 명세 준비
 - `Execution`: 승인된 구현을 증거 중심으로 검증하고 역량 기반 독립 review를 적용하는 실행
 - `Design`: UI 구현·개선과 기준 화면 재현
-- `Git Workflow`: 커밋, PR 생성과 PR 리뷰
+- `Git Workflow`: 커밋 작성, 브랜치 이력 정리, PR 생성과 리뷰
 - `Project Memory`: 프로젝트 문서, 현재 작업 인수인계와 장기 프로젝트 이력
 - `Experimental`: 아직 검증 중인 실험적 스킬로, 현재는 `audio-asset-generator`와 `godot-dev-loop`가 해당하며 동작과 인터페이스가 바뀔 수 있음
 
@@ -70,6 +70,7 @@ npx skills add https://github.com/17-sss/agent-skills --skill design-loop
 | Git Workflow | 공통 | [`github-pr-review`](skills/github-pr-review/SKILL.md) | `gh`와 GitHub API로 PR을 검토하고 리뷰를 게시할 때 |
 | Git Workflow | 공통 | [`github-pr-publish`](skills/github-pr-publish/SKILL.md) | 현재 브랜치를 안전하게 push하고 PR로 공개할 때 |
 | Git Workflow | 공통 | [`commit-helper`](skills/commit-helper/SKILL.md) | 저장소 규칙과 staged diff에 맞는 커밋을 만들 때 |
+| Git Workflow | 공통 | [`commit-history-cleanup`](skills/commit-history-cleanup/SKILL.md) | 브랜치 이력에서 앞선 변경과 겹치는 후속 수정만 골라 합칠 때 |
 | Codex | Codex 특화 | [`reviewed-plan`](skills/reviewed-plan/SKILL.md) | Planner, Architect, Critic을 거친 구현 계획이 필요할 때 |
 | Codex | Codex 특화 | [`milestone-runner`](skills/milestone-runner/SKILL.md) | 큰 작업을 재시작 가능한 순차 milestone로 실행할 때 |
 | Codex | Codex 특화 | [`review-gate`](skills/review-gate/SKILL.md) | 고위험 변경을 공개하거나 병합하기 전에 엄격한 두-lane gate를 실행할 때 |
@@ -248,6 +249,19 @@ Use $github-pr-publish to preview a PR for the current branch. Compare the suppl
 Use $commit-helper to inspect this repository's commit rules and staged changes, then create the local commit. Do not push.
 ```
 
+### commit-history-cleanup
+
+앞선 변경에 합칠 만한 후속 수정을 찾습니다. 독립적인 작업은 따로 남기고, 현재 이력이 충분히 명확하면 그대로 두도록 권합니다.
+
+- 실제 패치와 팀의 리뷰 방식을 살펴보고, 따로 남길 커밋과 `fixup`이나 `squash`로 합칠 커밋을 근거와 함께 제안합니다.
+- 승인받으면 정리 전 `HEAD`를 백업하고 로컬 이력을 정리한 뒤 최종 파일 트리와 커밋 순서를 검증합니다. 원격 반영은 별도 요청이 필요합니다.
+
+사용 예시:
+
+```text
+Use $commit-history-cleanup to review this branch against origin/main. Show which follow-ups belong together and why. Leave the history unchanged.
+```
+
 ### minimal
 
 확정된 동작 자체를 줄이지 않으면서, 그 동작을 만족하는 가장 작은 올바른 구현을 선택합니다.
@@ -348,7 +362,7 @@ Use $review-gate as the final pre-PR gate for this high-risk change. Keep the wo
 - 스킬 하나만 설치해도 해당 핵심 워크플로가 동작해야 합니다.
 - 선택적 workflow handoff는 추천일 뿐입니다. 현재 작업의 available-skill inventory에 표시된 downstream workflow만 언급하며, inventory 또는 최적의 스킬을 사용할 수 없으면 아무것도 제안하지 않습니다.
 - 공통 스킬은 각자의 invocation policy를 따르며, 명확한 재현을 원하면 예시처럼 `$skill-name`을 직접 지정합니다.
-- Codex 특화 3개와 제어가 중요한 공통 `audio-asset-generator`, `spec-interview`, `minimal`, `completion-loop`, `visual-match`, `godot-dev-loop`는 `allow_implicit_invocation: false`이며 명시적으로 호출합니다.
+- Codex 특화 3개와 제어가 중요한 공통 `audio-asset-generator`, `spec-interview`, `minimal`, `completion-loop`, `visual-match`, `commit-history-cleanup`, `godot-dev-loop`는 `allow_implicit_invocation: false`이며 명시적으로 호출합니다.
 - optional plugin이나 도구가 없으면 저장소 기본 도구와 안전한 fallback을 우선합니다.
 - 외부 게시, push, 환경 설치와 destructive action은 스킬 호출만으로 승인된 것으로 보지 않습니다.
 

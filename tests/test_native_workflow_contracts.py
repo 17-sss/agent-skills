@@ -545,6 +545,7 @@ class NativeWorkflowContractTest(unittest.TestCase):
             "github-pr-review",
             "github-pr-publish",
             "commit-helper",
+            "commit-history-cleanup",
         )
         codex_native = (
             "reviewed-plan",
@@ -597,6 +598,7 @@ class NativeWorkflowContractTest(unittest.TestCase):
             "github-pr-review",
             "github-pr-publish",
             "commit-helper",
+            "commit-history-cleanup",
             "minimal",
         }
 
@@ -606,7 +608,7 @@ class NativeWorkflowContractTest(unittest.TestCase):
             "design": {"design-loop", "visual-match"},
             "execution": {"minimal", "completion-loop"},
             "experimental": {"audio-asset-generator", "godot-dev-loop"},
-            "git-workflow": {"commit-helper", "github-pr-review", "github-pr-publish"},
+            "git-workflow": {"commit-helper", "commit-history-cleanup", "github-pr-review", "github-pr-publish"},
             "planning": {"spec-interview"},
             "project-memory": {"handoff-memory", "project-chronicle", "project-docs"},
         }
@@ -638,6 +640,7 @@ class NativeWorkflowContractTest(unittest.TestCase):
             self.assertIn('display_name: "Codex · ', ui)
         for name in {
             "audio-asset-generator",
+            "commit-history-cleanup",
             "spec-interview",
             "completion-loop",
             "minimal",

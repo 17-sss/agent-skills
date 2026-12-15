@@ -1,0 +1,12 @@
+{
+  "name": "commit-history-cleanup",
+  "version": "0.1.0",
+  "organization": "17-sss",
+  "date": "December 2026",
+  "abstract": "Cross-agent review of branch-local Git history. Identify redundant follow-ups from patch evidence, preserve independent changes and support an explicit no-change decision. Authorized local fixups and squashes use a pinned plan, a recovery ref and verification of the rewritten series and final tree.",
+  "references": [
+    "https://git-scm.com/docs/git-rebase",
+    "https://git-scm.com/docs/git-merge-base",
+    "https://git-scm.com/docs/git-update-ref"
+  ]
+}

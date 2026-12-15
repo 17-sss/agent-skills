@@ -99,7 +99,7 @@ Goal tracking is optional. On supported Codex models, `/goal` starts Persistent 
 
 ### design-loop
 
-[Refine a running interface](skills/design-loop/SKILL.md) using screenshots and interaction checks. Start here when the design is open. A new browser installation requires approval.
+[Audit or refine a running interface](skills/design-loop/SKILL.md) using screenshots and interaction checks. Audits leave the code untouched. Recheck affected states after edits. A new browser installation requires approval.
 
 Usage example:
 

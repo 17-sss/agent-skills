@@ -50,7 +50,7 @@ Fix blocking issues first, then major issues by user impact. Batch minor issues 
 ### 6. Responsive behavior
 
 - Does the layout recompose instead of merely compressing?
-- Are tap targets usable and controls reachable on mobile?
+- Are tap targets usable and controls reachable on mobile? When space is tight, recheck at increased text size and distinguish actual clipping from risk.
 - Is horizontal scrolling intentional and limited to appropriate content?
 - Do navigation, tables, charts, dialogs, and sticky regions adapt cleanly?
 - Are hover-only affordances replaced or exposed for touch?
@@ -58,7 +58,9 @@ Fix blocking issues first, then major issues by user impact. Batch minor issues 
 ### 7. Interaction states
 
 - Are hover, focus, active, selected, disabled, loading, success, and error states distinguishable where relevant?
-- Can menus and dialogs be opened, traversed, and dismissed predictably?
+- Can menus, drawers and dialogs be opened, traversed and dismissed with each supported input?
+- Does a modal receive focus, keep Tab and Shift+Tab inside, dismiss on Escape and return focus to a useful target?
+- After changing a selection and cancelling, does reopening show the expected values? After applying and reopening, do selection and displayed results agree?
 - Is focus visible and ordered according to the visual flow?
 - Does motion clarify state without delaying the task or ignoring reduced-motion preferences?
 

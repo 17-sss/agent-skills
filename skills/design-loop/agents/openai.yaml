@@ -1,4 +1,4 @@
 interface:
   display_name: "Design Loop"
-  short_description: "Design, build, and verify UI through rendered feedback"
-  default_prompt: "Use $design-loop to build or improve this interface, use an available Product Design workflow when design exploration is needed, inspect rendered desktop and mobile states, test interactions, and iterate until the visual quality is verified."
+  short_description: "Build or audit UI with screenshots and interaction checks"
+  default_prompt: "Use $design-loop to verify rendered desktop and mobile states and the primary interaction. Keep audits read-only. For authorized fixes, recheck the changed build and report any gaps."

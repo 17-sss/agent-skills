@@ -1,6 +1,6 @@
 # Design Loop
 
-Reusable agent workflow for building and improving interfaces through rendered visual feedback rather than stopping after the first code pass.
+Build, improve or audit interfaces using fresh screenshots and observed interactions.
 
 ## Why This Is a Skill
 
@@ -26,13 +26,15 @@ The skill prefers capabilities already present in the current app, CLI, IDE, or 
 
 ## Core Loop
 
+For an audit, use current screenshots and interaction traces when supplied. Capture missing states and test the relevant flow when available and authorized. Cite observations, separate suspected problems from untested behavior and stop without editing. For implementation, follow these steps.
+
 1. Inspect the repository and existing design contract.
 2. Run the product and capture a baseline.
 3. Build a coherent functional pass.
 4. Review real desktop and mobile screenshots.
-5. Exercise the primary interaction flow.
-6. Fix one issue cluster at a time and capture fresh evidence.
-7. Verify code checks and report remaining gaps.
+5. Exercise the primary flow, including dismissal, focus return and reopening stateful controls.
+6. Fix related issues together and recapture affected states on the changed build.
+7. Stop once the requested checks and review counts pass. Report remaining gaps if blocked.
 
 ## Usage
 

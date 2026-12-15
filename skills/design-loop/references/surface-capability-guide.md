@@ -79,7 +79,7 @@ Add a compact tablet or narrow laptop viewport only when the layout has a releva
 
 - Keep route, seed data, account state, viewport, and scroll position stable between comparisons.
 - Capture important open states separately: menu open, dialog open, validation visible, loading, empty, and error.
-- Record whether screenshots are baseline, candidate, or final.
+- Associate screenshots and traces with their build, viewport and action. An image of a previous build can establish a baseline. Recheck affected states on the current build for final verification.
 - Store transient evidence in the repository's existing artifact path or a temporary directory. Do not commit screenshots by default.
 - Inspect console and network failures when they can change the visual result.
 
@@ -126,4 +126,4 @@ Update an existing authoritative design document when one exists. If none exists
 
 ## Audit-only requests
 
-Inspect fresh rendered evidence and the representative interaction flow. Report findings with severity and source evidence; do not edit the implementation unless the user authorizes a fix.
+Use supplied current images and traces when they cover the request. For missing states, capture them if authorized and available, or describe the gap. Separate failures observed in the browser from risks inferred from source. Report severity and evidence for each finding. Stop without editing.

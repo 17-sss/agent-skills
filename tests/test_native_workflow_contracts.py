@@ -34,6 +34,21 @@ class NativeWorkflowContractTest(unittest.TestCase):
         )
         self.assertNotIn("https://github.com/17-sss/agent-skills", package_text)
 
+    def test_design_loop_distinguishes_audit_evidence_and_current_build_checks(self):
+        skill = read("skills/design-loop/SKILL.md")
+        rubric = read("skills/design-loop/references/visual-review-rubric.md")
+        self.assertIn("Inspect and report without editing", skill)
+        self.assertIn("For missing states", skill)
+        self.assertIn("exercise the relevant flow when authorized and available", skill)
+        self.assertIn("observed failures, code-based risks and untested behavior", skill)
+        self.assertIn("earlier captures are comparison material only", skill)
+        self.assertIn("change, cancel, reopen, apply and reopen", skill)
+        self.assertIn("Honor requested review counts", skill)
+        self.assertIn("stop on the first verified pass", skill)
+        self.assertIn("Tab and Shift+Tab", rubric)
+        self.assertIn("menus, drawers and dialogs", rubric)
+        self.assertIn("applying and reopening", rubric)
+
     def test_design_loop_product_design_routing_is_optional_and_standalone(self):
         skill = read("skills/design-loop/SKILL.md")
         routing = read("skills/design-loop/references/surface-capability-guide.md")

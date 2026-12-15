@@ -1,9 +1,9 @@
 {
   "name": "design-loop",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "organization": "17-sss",
-  "date": "July 2026",
-  "abstract": "Reusable agent workflow for building, rendering, inspecting, interacting with, and iteratively refining product interfaces across app, CLI, and IDE surfaces. It can route design exploration, audits, and selected visual targets through an available Product Design workflow without requiring that plugin, then returns to fresh screenshot evidence, desktop and mobile checks, bounded improvement passes, interaction testing, and selective image generation.",
+  "date": "December 2026",
+  "abstract": "Audit or improve interfaces using build-specific screenshots, responsive checks and repeatable interaction flows. Distinguish observations from risks, respect audit-only scope and stop when requested checks pass. Product Design remains optional.",
   "references": [
     "https://learn.chatgpt.com/docs/customization/overview",
     "https://learn.chatgpt.com/docs/build-skills",
@@ -12,6 +12,8 @@
     "https://learn.chatgpt.com/docs/browser",
     "https://learn.chatgpt.com/docs/image-inputs",
     "https://learn.chatgpt.com/docs/image-generation",
-    "https://playwright.dev/docs/browsers"
+    "https://playwright.dev/docs/browsers",
+    "https://playwright.dev/docs/screenshots",
+    "https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/"
   ]
 }

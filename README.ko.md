@@ -277,7 +277,7 @@ $minimal
 
 ### milestone-runner
 
-Codex Goal로 [단계별 목표를 순서대로 실행](skills/milestone-runner/SKILL.md)합니다. [상태 관리 도구](skills/milestone-runner/references/goal-state-cli.md)가 `.agent-workflows/goals/` 아래에 계획과 검증 이력을 저장해 중단한 지점부터 이어갈 수 있습니다.
+Codex의 Persistent 모드 또는 별도 Goal로 [단계별 목표를 순서대로 실행](skills/milestone-runner/SKILL.md)합니다. [상태 관리 도구](skills/milestone-runner/references/goal-state-cli.md)가 `.agent-workflows/goals/` 아래에 계획과 검증 이력을 저장해 중단한 지점부터 이어갈 수 있습니다.
 
 사용 예시:
 

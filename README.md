@@ -280,7 +280,7 @@ and checks.
 
 ### milestone-runner
 
-[Run ordered milestones](skills/milestone-runner/SKILL.md) with Codex Goal. The [state helper](skills/milestone-runner/references/goal-state-cli.md) stores the plan and verification history under `.agent-workflows/goals/` so work can resume after an interruption.
+[Run ordered milestones](skills/milestone-runner/SKILL.md) in Codex Persistent mode or with a separate Goal. The [state helper](skills/milestone-runner/references/goal-state-cli.md) stores the plan and verification history under `.agent-workflows/goals/` so work can resume after an interruption.
 
 Usage example:
 

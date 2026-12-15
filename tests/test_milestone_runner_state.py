@@ -4,6 +4,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -175,6 +176,7 @@ class MilestoneRunnerStateTest(unittest.TestCase):
 
     def test_init_uses_only_the_agent_workflows_namespace(self):
         result = self.initialize()
+        self.assertEqual(result["mode"], "goal")
         plan_dir = self.repo / ".agent-workflows" / "goals" / "migration"
         self.assertEqual(result["revision"], 1)
         self.assertTrue((plan_dir / "brief.md").is_file())
@@ -454,6 +456,148 @@ class MilestoneRunnerStateTest(unittest.TestCase):
         changed_brief = self.run_cli("validate", "--slug", "migration", check=False)
         self.assertEqual(changed_brief.returncode, 2)
         self.assertIn("brief.md does not match", changed_brief.stderr)
+
+    def test_standalone_cli_accepts_the_documented_lifecycle(self):
+        package = self.repo / "installed skill"
+        shutil.copytree(SCRIPT.parents[1], package, ignore=shutil.ignore_patterns("__pycache__"))
+        reference = (package / "references/state-contract.md").read_text(encoding="utf-8")
+        spec, complete, blocked, gate = [
+            self.write_json(f"example-{i}.json", json.loads(block))
+            for i, block in enumerate(re.findall(r"```json\n(.*?)\n```", reference, re.S))
+        ]
+        target = self.repo / "project"
+        target.mkdir()
+
+        def run(command, *args):
+            result = subprocess.run(
+                [sys.executable, "-I", str(package / "scripts/goal_state.py"),
+                 "--repo-root", str(target), command, "--slug", "example", *args],
+                cwd=target, capture_output=True, text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return json.loads(result.stdout)
+
+        run("init", "--mode", "persistent", "--spec", spec)
+        run("start", "--expected-revision", "1")
+        run("checkpoint", "--expected-revision", "2", "--goal-id", "G001",
+            "--status", "blocked", "--evidence-file", blocked)
+        run("resume", "--expected-revision", "3", "--goal-id", "G001", "--reason", "Fixture ready")
+        run("checkpoint", "--expected-revision", "4", "--goal-id", "G001",
+            "--status", "complete", "--evidence-file", complete)
+        args = ("--expected-revision", "5", "--quality-gate-file", gate)
+        self.assertTrue(run("finalize", *args, "--check-only")["quality_gate_valid"])
+        self.assertEqual(run("finalize", *args)["status"], "complete")
+        self.assertTrue(run("validate")["valid"])
+        self.assertFalse((package / ".agent-workflows").exists())
+
+    def test_persistent_mode_uses_the_same_gate_without_a_goal_object(self):
+        created = self.payload(
+            "init", "--slug", "migration", "--spec", str(self.spec_path), "--mode", "persistent"
+        )
+        self.assertEqual(created["mode"], "persistent")
+        revision = self.complete_goal("G002", self.complete_goal("G001", 1))
+        gate = self.write_json("gate.json", quality_gate())
+        args = ("finalize", "--slug", "migration", "--expected-revision", str(revision),
+                "--quality-gate-file", str(gate))
+        ledger = Path(created["path"]) / "ledger.jsonl"
+        before = ledger.read_bytes()
+        result = self.payload(*args, "--check-only")
+        self.assertTrue(result["quality_gate_valid"])
+        self.assertEqual(result["status"], "active")
+        self.assertEqual(result["mode"], "persistent")
+        self.assertIn("no native goal snapshot", self.run_cli(
+            *args, "--goal-snapshot-file", "unexpected.json", check=False
+        ).stderr)
+        invalid = quality_gate()
+        invalid["review"]["status"] = "not_required"
+        self.write_json("gate.json", invalid)
+        self.assertIn("review status must be passed", self.run_cli(*args, check=False).stderr)
+        self.assertEqual(ledger.read_bytes(), before)
+        self.write_json("gate.json", quality_gate())
+        self.assertEqual(self.payload(*args)["status"], "complete")
+        self.assertNotIn("native_goal", json.loads(ledger.read_text().splitlines()[-1])["details"])
+        self.payload("validate", "--slug", "migration")
+
+    def test_v1_plan_resumes_without_rehashing_or_weakening_native_proof(self):
+        directory = Path(self.initialize()["path"])
+        path = directory / "goals.json"
+        plan = json.loads(path.read_text())
+        plan.pop("mode")
+        plan["schema_version"] = 1
+        path.write_text(state_helper.json_text(plan))
+        event = state_helper.build_event(
+            [], "plan_created", None, {"goal_count": 2, "slug": "migration"},
+            state_helper.plan_hash(plan), plan["created_at"]
+        )
+        ledger = directory / "ledger.jsonl"
+        ledger.write_text(json.dumps(event, sort_keys=True) + "\n")
+        self.assertEqual(self.payload("status", "--slug", "migration")["mode"], "goal")
+        revision = self.complete_goal("G002", self.complete_goal("G001", 1))
+        gate = self.write_json("gate.json", quality_gate())
+        args = ("finalize", "--slug", "migration", "--expected-revision", str(revision),
+                "--quality-gate-file", str(gate))
+        self.assertTrue(self.payload(*args, "--check-only")["quality_gate_valid"])
+        self.assertIn("requires --goal-snapshot-file", self.run_cli(*args, check=False).stderr)
+        for objective, status, reason in (
+            ("Another plan", "complete", "does not match"),
+            (plan["objective"] + " ", "complete", "does not match"),
+            (plan["objective"], "complete ", "status must be complete"),
+        ):
+            snapshot = self.write_json("goal.json", {"objective": objective, "status": status})
+            self.assertIn(reason, self.run_cli(
+                *args, "--goal-snapshot-file", str(snapshot), check=False
+            ).stderr)
+        snapshot = self.write_json("goal.json", {"objective": plan["objective"], "status": "complete"})
+        self.assertEqual(self.payload(*args, "--goal-snapshot-file", str(snapshot))["status"], "complete")
+        self.assertEqual(json.loads(ledger.read_text().splitlines()[0]), event)
+        self.assertNotIn("mode", json.loads(path.read_text()))
+        self.payload("validate", "--slug", "migration")
+
+    def test_mode_cannot_change_during_pending_recovery(self):
+        directory = Path(self.initialize()["path"])
+        plan = json.loads((directory / "goals.json").read_text())
+        entries = [json.loads((directory / "ledger.jsonl").read_text())]
+        plan.update(mode="persistent", revision=2, last_event_sequence=2)
+        entries.append(state_helper.build_event(
+            entries, "goal_started", "G001", {}, state_helper.plan_hash(plan), plan["updated_at"]
+        ))
+        (directory / ".pending-transaction.json").write_text(
+            json.dumps({"schema_version": 1, "plan": plan, "ledger": entries})
+        )
+        failure = self.run_cli("status", "--slug", "migration", check=False)
+        self.assertIn("mode does not match", failure.stderr)
+        self.assertEqual(json.loads((directory / "goals.json").read_text())["mode"], "goal")
+
+    def test_atomic_split_and_reorder_preserve_coverage_and_active_work(self):
+        directory = Path(self.initialize()["path"])
+        self.payload("start", "--slug", "migration", "--expected-revision", "1")
+        part = goal("G003", "First part")
+        other = goal("G004", "Second part")
+        first = self.write_json("first.json", part)
+        second = self.write_json("second.json", other)
+        split = ("replace", "--slug", "migration", "--goal-id", "G002",
+                 "--expected-revision", "2", "--goal-file", str(first),
+                 "--reason", "Two independent checks", "--goal-file", str(second))
+        for field in ("acceptance_criteria", "verification"):
+            self.assertIn(f"preserve all original {field}", self.run_cli(*split, check=False).stderr)
+            other[field].extend(initial_spec()["goals"][1][field])
+            self.write_json("second.json", other)
+        self.write_json("second.json", {**other, "id": "G003"})
+        self.assertIn("duplicate goal ID", self.run_cli(*split, check=False).stderr)
+        self.write_json("second.json", other)
+        result = self.payload(*split)
+        self.assertEqual(result["revision"], 3)
+        self.assertEqual(result["goal_counts"]["superseded"], 1)
+        reorder = ("reorder", "--slug", "migration", "--reason", "Fixture now available",
+                   "--expected-revision", "3", "--order")
+        for invalid in (("G001", "G003"), ("G003",), ("G004", "G004"), ("G003", "G004")):
+            self.assertEqual(self.run_cli(*reorder, *invalid, check=False).returncode, 2)
+        updated = self.payload(*reorder, "G004", "G003")
+        self.assertEqual(updated["current_goal"], result["current_goal"])
+        self.assertIn("revision mismatch", self.run_cli(*reorder, "G003", "G004", check=False).stderr)
+        plan = json.loads((directory / "goals.json").read_text())
+        self.assertEqual([g["id"] for g in plan["goals"]], ["G001", "G002", "G004", "G003"])
+        self.payload("validate", "--slug", "migration")
 
     def test_finalize_requires_completed_native_goal_and_quality_gate(self):
         self.initialize()

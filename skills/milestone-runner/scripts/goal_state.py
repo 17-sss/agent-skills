@@ -25,7 +25,9 @@ except ImportError:  # pragma: no cover - Windows falls back to revision checks.
 
 STATE_DIRECTORY = ".agent-workflows"
 TRANSACTION_FILE = ".pending-transaction.json"
-SCHEMA_VERSION = 1
+TRANSACTION_VERSION = 1
+PLAN_VERSION = 2
+MODES = ("goal", "persistent")
 SLUG_PATTERN = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 GOAL_ID_PATTERN = re.compile(r"G[0-9]{3,}")
 GOAL_STATUSES = {"pending", "in_progress", "complete", "blocked", "superseded"}
@@ -447,10 +449,15 @@ def validate_plan(plan: Any) -> dict[str, Any]:
         "goals",
         "final_gate",
     }
+    version = plan.get("schema_version")
+    if type(version) is not int or version not in (1, PLAN_VERSION):
+        raise StateError(f"unsupported schema version: {version}")
+    if version == PLAN_VERSION:
+        expected.add("mode")
+        if plan.get("mode") not in MODES:
+            raise StateError("invalid plan mode")
     if set(plan) != expected:
         raise StateError(f"goals.json keys must be {sorted(expected)}")
-    if plan["schema_version"] != SCHEMA_VERSION:
-        raise StateError(f"unsupported schema version: {plan['schema_version']}")
     validate_slug(require_string(plan["slug"], "slug"))
     require_string(plan["objective"], "objective")
     require_string(plan["aggregate_goal"], "aggregate_goal")
@@ -533,7 +540,15 @@ def validate_plan(plan: Any) -> dict[str, Any]:
     return plan
 
 
+def plan_mode(plan: dict[str, Any]) -> str:
+    # Version 1 projections are hash-bound. Never add fields when reading or resuming them.
+    return plan.get("mode", "goal")
+
+
 def validate_projection(plan: dict[str, Any], entries: list[dict[str, Any]]) -> None:
+    created = entries[0]
+    if created["event"] != "plan_created" or created["details"].get("mode") != plan.get("mode"):
+        raise StateError("plan mode does not match the creation event")
     if plan["last_event_sequence"] != entries[-1]["sequence"]:
         raise StateError("goals.json and ledger.jsonl disagree on the last event")
     if plan["revision"] != len(entries):
@@ -595,7 +610,7 @@ def recover_pending_transaction(directory: Path, directory_fd: int, expected_slu
         "ledger",
     }:
         raise StateError("pending transaction has an invalid shape")
-    if transaction["schema_version"] != SCHEMA_VERSION:
+    if transaction["schema_version"] != TRANSACTION_VERSION:
         raise StateError("pending transaction has an unsupported schema version")
     plan = validate_plan(transaction["plan"])
     if plan["slug"] != expected_slug:
@@ -675,7 +690,7 @@ def write_mutation(
         json.dumps(item, ensure_ascii=False, sort_keys=True) + "\n" for item in entries
     )
     transaction = {
-        "schema_version": SCHEMA_VERSION,
+        "schema_version": TRANSACTION_VERSION,
         "plan": plan,
         "ledger": entries,
     }
@@ -716,6 +731,7 @@ def status_payload(directory: Path, plan: dict[str, Any]) -> dict[str, Any]:
     return {
         "path": str(directory),
         "slug": plan["slug"],
+        "mode": plan_mode(plan),
         "status": plan["status"],
         "revision": plan["revision"],
         "aggregate_goal": plan["aggregate_goal"],
@@ -905,10 +921,8 @@ def completed_goal_snapshot(raw: Any) -> dict[str, Any]:
     ]
     if len(valid) != 1:
         raise StateError("goal snapshot must contain exactly one explicit goal object")
-    return {
-        "objective": require_string(valid[0]["objective"], "goal snapshot objective"),
-        "status": require_string(valid[0]["status"], "goal snapshot status"),
-    }
+    # Native identifiers and status must match exactly, without input normalization.
+    return {key: valid[0][key] for key in ("objective", "status")}
 
 
 def command_init(repo_root: Path, args: argparse.Namespace) -> dict[str, Any]:
@@ -917,7 +931,8 @@ def command_init(repo_root: Path, args: argparse.Namespace) -> dict[str, Any]:
     spec = normalize_spec(load_json(Path(args.spec), "initialization spec"))
     timestamp = utc_now()
     plan = {
-        "schema_version": SCHEMA_VERSION,
+        "schema_version": PLAN_VERSION,
+        "mode": args.mode,
         "slug": args.slug,
         "objective": spec["objective"],
         "aggregate_goal": aggregate_goal(args.slug),
@@ -936,7 +951,7 @@ def command_init(repo_root: Path, args: argparse.Namespace) -> dict[str, Any]:
         [],
         "plan_created",
         None,
-        {"goal_count": len(spec["goals"]), "slug": args.slug},
+        {"goal_count": len(spec["goals"]), "slug": args.slug, "mode": args.mode},
         plan_hash(plan),
         timestamp,
     )
@@ -1133,11 +1148,19 @@ def command_replace(repo_root: Path, args: argparse.Namespace) -> dict[str, Any]
         original = goal_by_id(plan, args.goal_id)
         if original["status"] not in {"pending", "blocked"}:
             raise StateError("only pending or blocked goals may be replaced")
-        replacement = load_new_goal(args.goal_file, plan, "replacement goal")
+        replacements = [
+            load_new_goal(path, plan, "replacement goal") for path in args.goal_file
+        ]
+        if len(replacements) > 1:
+            for field in ("acceptance_criteria", "verification"):
+                covered = {item for goal in replacements for item in goal[field]}
+                if not covered.issuperset(original[field]):
+                    raise StateError(f"split must preserve all original {field}")
         index = plan["goals"].index(original)
         original["status"] = "superseded"
-        replacement["last_event_sequence"] = len(entries) + 1
-        plan["goals"].insert(index + 1, replacement)
+        for replacement in replacements:
+            replacement["last_event_sequence"] = len(entries) + 1
+        plan["goals"][index + 1:index + 1] = replacements
         current = first_non_terminal(plan)
         plan["status"] = (
             "blocked" if current is not None and current["status"] == "blocked" else "active"
@@ -1147,13 +1170,38 @@ def command_replace(repo_root: Path, args: argparse.Namespace) -> dict[str, Any]
             directory_fd,
             plan,
             entries,
-            "goal_replaced",
+            "goal_replaced" if len(replacements) == 1 else "goal_split",
             original["id"],
             {
                 "reason": reason,
-                "replacement_goal_id": replacement["id"],
-                "replacement": replacement,
-            },
+                "replacement_goal_id": replacements[0]["id"],
+                "replacement": replacements[0],
+            } if len(replacements) == 1 else {"reason": reason, "replacements": replacements},
+        )
+    return status_payload(directory, plan)
+
+
+def command_reorder(repo_root: Path, args: argparse.Namespace) -> dict[str, Any]:
+    reason = require_string(args.reason, "reason")
+    with plan_lock(repo_root, args.slug) as (directory, directory_fd):
+        plan, entries = load_state(directory, directory_fd, args.slug)
+        check_revision(plan, args.expected_revision)
+        pending = [goal for goal in plan["goals"] if goal["status"] == "pending"]
+        order = [goal["id"] for goal in pending]
+        if sorted(order) != sorted(args.order):
+            raise StateError("order must contain every pending ID exactly once")
+        if order == args.order:
+            raise StateError("pending goal order is unchanged")
+        by_id = {goal["id"]: goal for goal in pending}
+        reordered = iter(args.order)
+        for index, current in enumerate(plan["goals"]):
+            if current["status"] == "pending":
+                goal = by_id[next(reordered)]
+                goal["last_event_sequence"] = len(entries) + 1
+                plan["goals"][index] = goal
+        write_mutation(
+            directory, directory_fd, plan, entries, "goals_reordered", None,
+            {"reason": reason, "previous_order": order, "order": args.order},
         )
     return status_payload(directory, plan)
 
@@ -1173,13 +1221,22 @@ def command_finalize(repo_root: Path, args: argparse.Namespace) -> dict[str, Any
             load_json(Path(args.quality_gate_file), "quality gate"),
             plan,
         )
-        snapshot = completed_goal_snapshot(
-            load_json(Path(args.goal_snapshot_file), "completed goal snapshot")
-        )
-        if snapshot["status"] != "complete":
-            raise StateError("native goal snapshot status must be complete")
-        if snapshot["objective"] not in {plan["objective"], plan["aggregate_goal"]}:
-            raise StateError("native goal snapshot objective does not match this plan")
+        if args.check_only:
+            return {**status_payload(directory, plan), "quality_gate_valid": True}
+        details = {"quality_gate": gate}
+        if plan_mode(plan) == "goal":
+            if args.goal_snapshot_file is None:
+                raise StateError("goal mode requires --goal-snapshot-file")
+            snapshot = completed_goal_snapshot(
+                load_json(Path(args.goal_snapshot_file), "completed goal snapshot")
+            )
+            if snapshot["status"] != "complete":
+                raise StateError("native goal snapshot status must be complete")
+            if snapshot["objective"] not in {plan["objective"], plan["aggregate_goal"]}:
+                raise StateError("native goal snapshot objective does not match this plan")
+            details["native_goal"] = snapshot
+        elif args.goal_snapshot_file is not None:
+            raise StateError("persistent mode has no native goal snapshot")
         plan["status"] = "complete"
         plan["final_gate"] = gate
         write_mutation(
@@ -1189,7 +1246,7 @@ def command_finalize(repo_root: Path, args: argparse.Namespace) -> dict[str, Any
             entries,
             "plan_completed",
             None,
-            {"quality_gate": gate, "native_goal": snapshot},
+            details,
         )
     return status_payload(directory, plan)
 
@@ -1202,6 +1259,7 @@ def build_parser() -> argparse.ArgumentParser:
     init = subparsers.add_parser("init", help="Create a new durable goal plan")
     init.add_argument("--slug", required=True)
     init.add_argument("--spec", required=True)
+    init.add_argument("--mode", choices=MODES, default="goal")
     init.set_defaults(handler=command_init)
 
     for name, handler in (("status", command_status), ("validate", command_validate)):
@@ -1241,15 +1299,24 @@ def build_parser() -> argparse.ArgumentParser:
     replace.add_argument("--slug", required=True)
     replace.add_argument("--expected-revision", required=True, type=int)
     replace.add_argument("--goal-id", required=True)
-    replace.add_argument("--goal-file", required=True)
+    replace.add_argument("--goal-file", required=True, action="append")
     replace.add_argument("--reason", required=True)
     replace.set_defaults(handler=command_replace)
 
-    finalize = subparsers.add_parser("finalize", help="Reconcile a complete native goal")
+    reorder = subparsers.add_parser("reorder", help="Reorder pending goals only")
+    reorder.add_argument("--slug", required=True)
+    reorder.add_argument("--expected-revision", required=True, type=int)
+    reorder.add_argument("--order", nargs="+", required=True)
+    reorder.add_argument("--reason", required=True)
+    reorder.set_defaults(handler=command_reorder)
+
+    finalize = subparsers.add_parser("finalize", help="Validate or finalize the quality gate")
     finalize.add_argument("--slug", required=True)
     finalize.add_argument("--expected-revision", required=True, type=int)
     finalize.add_argument("--quality-gate-file", required=True)
-    finalize.add_argument("--goal-snapshot-file", required=True)
+    completion = finalize.add_mutually_exclusive_group()
+    completion.add_argument("--goal-snapshot-file")
+    completion.add_argument("--check-only", action="store_true")
     finalize.set_defaults(handler=command_finalize)
     return parser
 

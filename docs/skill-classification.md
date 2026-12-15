@@ -27,7 +27,7 @@ The first seven groups below contain 14 cross-agent skills. Each can run in Code
 | Experimental | [`godot-dev-loop`](../skills/godot-dev-loop/SKILL.md) | Explicit | Git, Python, Bash, Godot 4, a graphical session, image inspection and a fresh process per iteration. |
 | Legacy | [`minimal`](../skills/minimal/SKILL.md) | Explicit | Existing prompts can still request a small, verified change. Maintenance covers compatibility and critical fixes only. |
 | Codex | [`reviewed-plan`](../skills/reviewed-plan/SKILL.md) | Explicit | Independent Codex Architect and Critic reviews with enforced read-only access. |
-| Codex | [`milestone-runner`](../skills/milestone-runner/SKILL.md) | Explicit | Codex Goal tools, a native reviewer and Python to maintain the repository's milestone records. |
+| Codex | [`milestone-runner`](../skills/milestone-runner/SKILL.md) | Explicit | Codex Persistent mode or separate Goal tools, Python for local records and a read-only reviewer for implementation changes. |
 | Codex | [`review-gate`](../skills/review-gate/SKILL.md) | Explicit | Two independent Codex reviews with enforced read-only access, one for correctness and one for architecture. |
 
 [Marketplace metadata](../.claude-plugin/marketplace.json) controls how the CLI groups the catalog. The group label has no effect on install paths. No package requires Claude Code to interpret that metadata.

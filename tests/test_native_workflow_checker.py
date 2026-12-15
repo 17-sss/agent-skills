@@ -214,6 +214,10 @@ class NativeWorkflowCheckerTest(unittest.TestCase):
     def test_manifest_tracks_permission_and_surface_boundaries(self):
         evidence = self.load_manifest_data()["codex"]["capability_evidence"]
         self.assertIn(
+            "On supported models, `/persistent` and `/goal` both turn on Persistent mode.",
+            evidence["Goal mode and /goal"],
+        )
+        self.assertIn(
             "Starting a goal doesn't grant ChatGPT broader access.",
             evidence["Goal mode and /goal"],
         )

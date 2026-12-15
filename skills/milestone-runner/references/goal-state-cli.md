@@ -24,9 +24,11 @@ The common success fields are:
 | --- | --- |
 | `path` | Absolute plan directory |
 | `slug` | Durable plan identifier |
+| `mode` | Fixed at initialization, `goal` (default and version 1) or `persistent` |
 | `status` | `active`, `blocked`, or `complete` |
 | `revision` | Monotonic value required by the next mutation |
-| `aggregate_goal` | Exact objective to use with native Goal mode |
+| `aggregate_goal` | Objective for a newly authorized native Goal. An existing goal can also match the stored plan objective exactly. |
+| `goal_counts` | Number of milestones in each state, including superseded entries |
 | `current_goal` | First non-terminal goal, or `null` |
 | `ready_to_finalize` | All local goals are terminal but the plan is not finalized |
 
@@ -42,7 +44,7 @@ python3 <skill-dir>/scripts/goal_state.py --repo-root <repo> <command> ...
 
 | Command | Mutation | Contract |
 | --- | --- | --- |
-| `init` | Yes | Create a new plan from `--spec`; refuse an existing slug |
+| `init` | Yes | Create a new plan from `--spec` and `--mode goal` or `--mode persistent`. Refuse an existing slug |
 | `status` | Recovery only | Return the current revision and first eligible goal |
 | `validate` | Recovery only | Verify schema, slug binding, ledger chain, projection hash, brief, and pending transaction |
 | `start` | Yes | Start only the first non-terminal goal |
@@ -50,7 +52,9 @@ python3 <skill-dir>/scripts/goal_state.py --repo-root <repo> <command> ...
 | `resume` | Yes | Resume the first blocked goal after its blocker changes |
 | `append` | Yes | Append a new evidence-backed pending goal |
 | `replace` | Yes | Supersede pending or blocked work while preserving history |
-| `finalize` | Yes | Reconcile the quality gate with a completed native goal result |
+| `reorder` | Yes | Supply `--order` with every pending ID once and `--reason` |
+| `finalize --check-only` | Recovery only | Validate terminal work, revision and gate. Returns `quality_gate_valid` without completing the plan |
+| `finalize` | Yes | Require the gate in both modes and a completed native goal result only in `goal` mode |
 
 Every mutation after `init` requires the revision returned by a fresh `status` call:
 
@@ -69,9 +73,9 @@ The CLI accepts UTF-8 JSON files:
 | --- | --- | --- |
 | `--spec` | `init` | Objective, constraints, global verification, and ordered goals |
 | `--evidence-file` | `checkpoint` | Completion evidence or blocker evidence matching `--status` |
-| `--goal-file` | `append`, `replace` | One new goal object with a unique ID |
+| `--goal-file` | `append`, `replace` | One new goal per file. Repeat for an atomic split with `replace` |
 | `--quality-gate-file` | `finalize` | Complete requirement and verification coverage plus conditional review |
-| `--goal-snapshot-file` | `finalize` | Completed goal object saved from the successful native `update_goal` result |
+| `--goal-snapshot-file` | `finalize` | Required for `goal`. Save the successful `update_goal` result. Omit for `persistent` and `--check-only` |
 
 The helper reads these inputs but never rewrites them.
 
@@ -81,7 +85,7 @@ The helper reads these inputs but never rewrites them.
 - Each mutation first writes `.pending-transaction.json`, then publishes the ledger and plan with atomic file replacement.
 - Recovery accepts only the immediate successor of the current projection or the identical already-published result. It rejects stale transactions instead of rolling state backward.
 - Descriptor-relative, no-follow access prevents state paths from escaping through symlink substitution.
-- Do not manually edit `brief.md`, `goals.json`, `ledger.jsonl`, lock files, or a pending transaction. Use `append`, `replace`, `resume`, and `checkpoint` for supported changes.
+- Do not manually edit `brief.md`, `goals.json`, `ledger.jsonl`, lock files, or a pending transaction. Use `append`, `replace`, `reorder`, `resume`, and `checkpoint` for supported changes.
 
 ## Common failures
 

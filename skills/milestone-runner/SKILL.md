@@ -1,89 +1,39 @@
 ---
 name: milestone-runner
-description: Turn a large, explicitly requested outcome into a durable repository-local sequence of goals, execute one goal at a time through native Codex Goal mode, checkpoint evidence, resume safely, and complete only after a final verification and review gate. Use when the user invokes $milestone-runner, asks for durable multi-goal execution, wants a long-running implementation broken into restartable stages, or needs repository-tracked progress without an external workflow runtime.
+description: Run an explicitly requested multi-stage outcome with durable repository checkpoints, one active milestone, safe resume and a final verification gate. Use for restartable work in Codex Persistent mode or with a separate native Goal.
 ---
 
 # Milestone Runner
 
-Recommended invocation: `Use $milestone-runner to complete <outcome, constraints, and verification criteria>.`
+Keep this package standalone. Do not invoke or require another skill. The parent task alone writes `.agent-workflows/goals/<slug>/` in the target repository. Never use a skill installation or `.codex/` for mutable progress. Respect existing permissions, user changes and scope throughout.
 
-Keep this package standalone. Do not invoke or require another skill. Use only native Codex goal tools, ordinary repository tools, an available native read-only reviewer, and this package's bundled state helper.
+## Choose or resume a plan
 
-Read [state-contract.md](references/state-contract.md) before creating or changing durable goal state. Read [goal-state-cli.md](references/goal-state-cli.md) when constructing commands, handling a failure, or diagnosing recovery.
+1. Inspect instructions, worktree, relevant code, tests and accepted requirements. Resolve ambiguity that affects scope, safety or proof before creating state. Check for an existing plan. Read the [state contract](references/state-contract.md) before changing it.
+2. On resume run `status`, read the brief, current goal and recent ledger entries, and reconcile them with the current files and user steering. Keep the recorded `mode` and recheck its prerequisites below. Never reinitialize or switch modes to bypass a missing tool or gate.
+3. For a new plan choose the mode from the actual host. The spelling of `/goal` alone is ambiguous. At start and on resume, check for a conflicting active objective whenever separate goal tools are exposed. If the host no longer supports the recorded mode, preserve the plan and report the missing prerequisite.
+   - **Separate native Goal** (`goal`). Call `get_goal` first. Keep an active goal only if its objective exactly matches the plan objective or generated `aggregate_goal`. Preserve any conflicting goal and report the conflict. If none exists, use `create_goal` with the helper's `aggregate_goal` only when the user explicitly requested a native goal and the tool permits creation. Invoking this skill alone does not authorize creation.
+   - **Confirmed Persistent mode without a separate goal** (`persistent`). Use the repository checkpoints directly. Do not create, complete or simulate a native goal.
+   - **Neither confirmed**. The bundled CLI can still inspect records and support manual handoff on another agent. Continue authorized local work where possible. Report that automatic continuation and native completion are unavailable. Missing tools alone never establish Persistent mode.
+4. For new durable work, prepare the initialization JSON with the stable objective, constraints, global checks and ordered, independently verifiable milestones. Run the [helper](references/goal-state-cli.md) and inspect `brief.md`, `goals.json` and `ledger.jsonl`. Create a requested native goal only after successful initialization.
 
-## Establish the durable plan
-
-1. Inspect the applicable repository instructions, current implementation, tests, working-tree status, and any user-provided specification.
-2. Resolve only ambiguity that would materially change scope, safety, architecture, or verification. Do not create state while the accepted outcome is still unclear.
-3. Convert the accepted outcome into a small ordered list of independently verifiable goals. Every goal must include an objective, acceptance criteria, and concrete verification methods.
-4. Select a stable kebab-case slug. Store state only under `.agent-workflows/goals/<slug>/` in the target repository. Do not use `.codex/` for mutable workflow data and do not create a state directory for workflows that do not need durable state.
-5. Prepare the initialization JSON described in the state contract and run:
-
-   ```text
-   python3 <skill-dir>/scripts/goal_state.py --repo-root <repo> init --slug <slug> --spec <spec.json>
-   ```
-
-   Initialization must refuse to overwrite an existing plan. Inspect the generated `brief.md`, `goals.json`, and `ledger.jsonl` before implementation.
-
-The explicit invocation of this skill, or a direct request for durable goal tracking, authorizes creating a native Codex goal when none exists. Call `get_goal` first. If no goal exists and goal tools are available, call `create_goal` with the exact `aggregate_goal` emitted by the state helper. If the user already started a semantically matching goal, keep it. If a different goal is active, stop without clearing or replacing it and report the conflict.
-
-If native Goal mode is unavailable, the repository artifacts may still support manual resume in the current task, but automatic continuation is not guaranteed. State that limitation explicitly.
+```text
+python3 <skill-dir>/scripts/goal_state.py --repo-root <repo> init --slug <slug> --mode <goal|persistent> --spec <spec.json>
+```
 
 ## Execute one goal at a time
 
-Before every mutation, run `status` and pass its current `revision` back as `--expected-revision`. A revision mismatch means another writer changed the plan; re-read it instead of forcing an overwrite. Every locked command also validates and rolls forward a complete pending transaction left by an interrupted prior write.
+Run `status` before each mutation and pass its `revision` as `--expected-revision`. Re-read on conflict. Locked commands can roll forward a validated pending transaction after interruption.
 
-For the first non-terminal goal:
+- Start the first `pending` goal with `start`. Continue an `in_progress` goal directly after checking existing work. Run `resume` on a blocked goal only when the blocker changes.
+- Implement against that goal's acceptance criteria. Run focused verification, then broader checks in proportion to risk. Record [checkpoint evidence](references/state-contract.md) with `checkpoint --status complete` only when every criterion is proved.
+- If safe alternatives are exhausted, checkpoint `blocked` with attempts and the minimum needed action. Never skip past the blocker. A local blocker can coexist with an active native goal. Follow the host's blocked-state rules and never clear a goal implicitly.
+- Apply user steering to the remaining work. Use `append` for newly required work, `replace` for a pending or blocked goal, repeated `--goal-file` for a split, or `reorder` with all pending IDs. Record why, preserve accepted constraints and checks, and revisit affected completed work through a new goal. Never edit history or let another writer change state.
 
-1. Start only that goal with the helper's `start` command.
-2. Re-read its objective, acceptance criteria, and verification methods.
-3. Investigate and implement the smallest coherent change that can satisfy it. Preserve unrelated user changes and existing repository conventions.
-4. Run targeted verification, then expand to applicable tests, typecheck, lint, build, integration, runtime, security, or visual checks in proportion to risk.
-5. Record a completion evidence JSON and checkpoint `complete` only when every acceptance criterion is proved. The helper rejects evidence-free completion.
-6. If genuinely blocked, record the exact blocker, attempted safe alternatives, and minimum needed action, then checkpoint `blocked`. Do not start a later goal while the earlier goal remains blocked.
-7. Resume a blocked goal only after the blocking condition changes. Replace it only with an explicit evidence-backed replacement; never silently delete or weaken accepted work.
+## Final verification
 
-Use the bundled helper for `status`, `start`, `checkpoint`, `resume`, `append`, `replace`, and `validate`. It manages repository artifacts only. It never calls Codex goal tools, changes permissions, edits source files, installs dependencies, or touches external systems.
-
-## Handle discoveries without plan drift
-
-Append a new pending goal only when fresh evidence shows that additional work is required to satisfy the original objective. Record the reason. Replace a pending or blocked goal only when the replacement preserves the original constraints and verification strength.
-
-Do not:
-
-- reorder completed evidence to make the history look cleaner
-- mark work complete from intention, partial output, or stale tests
-- mutate the original objective or constraints merely to avoid a blocker
-- let delegated workers own or edit `.agent-workflows/`
-- run two writers against the same plan
-
-Native subagents may perform bounded investigation, implementation, or review when useful, but the parent task remains the single owner of durable state and reconciles every returned result against current files and tests.
-
-## Run the final quality gate
-
-When every goal is `complete` or explicitly `superseded`:
-
-1. Re-read the original objective, constraints, all acceptance criteria, and the full ledger.
-2. Inspect the final diff and working-tree status.
-3. Rerun the broadest applicable verification from a clean candidate state.
-4. Map each requirement to implementation artifacts and fresh evidence.
-5. For implementation changes, obtain a fresh independent Codex review under an effective read-only sandbox. Give it the accepted requirements, captured candidate bytes or diff, verification output, and a deterministic fingerprint. Do not leak the desired verdict. If an enforced read-only reviewer is unavailable, keep the run incomplete and report the missing gate.
-6. Fix blocking findings, rerun affected checks, and repeat the independent review after every implementation change.
-7. Build the final quality-gate JSON from the state contract. It must cover every objective, constraint, completed-goal acceptance criterion, and declared verification string using its exact text; additional fresh checks may also be recorded. Record whether implementation changed, the corresponding review result, and residual risks.
-8. Only now call `update_goal` with `complete`. Immediately save the completed goal object from that successful tool result outside the repository or in a task-scoped temporary file. A later `get_goal` may return no active goal after completion; that does not replace the saved completion result.
-9. Run `finalize` with the quality gate and saved completed goal object. The helper refuses finalization when goals, evidence, review, or native goal reconciliation are incomplete.
-
-Do not mark a native goal blocked before the current goal-tool contract permits it. Local blocked evidence may remain in the ledger while the native goal stays active. Never clear a goal implicitly; goal clearing is an explicit user-facing action.
-
-## Report the result
-
-Return:
-
-- the durable plan path and final status
-- completed, superseded, or blocked goal IDs
-- changed implementation artifacts
-- verification and independent-review evidence
-- residual risks and skipped checks
-- the exact blocker and minimum next action when incomplete
-
-Do not claim completion from the ledger alone. Repository state, fresh checks, independent review when required, and the native goal snapshot must agree.
+1. When all goals are complete or explicitly superseded, inspect the original brief, full ledger, final diff and working tree. Rerun the broadest applicable checks on the final candidate. Map exact requirements and declared checks to fresh evidence using the [quality gate](references/state-contract.md).
+2. For implementation changes obtain a fresh independent Codex review under an enforced read-only sandbox. Supply accepted requirements, captured candidate bytes or diff, a deterministic fingerprint and verification output. Withhold the desired verdict. Fix blockers, rerun affected checks and repeat review after any implementation change. Missing isolation or review leaves the run incomplete.
+3. Run `finalize --check-only` with the quality gate and current revision. This checks local evidence without completing anything. Reconcile any changed inputs before proceeding.
+4. **Goal mode only**. Confirm the exact active objective again. Only now call `update_goal` with `complete`. Save that successful result immediately in a private temporary file for `--goal-snapshot-file`. A later query may be empty. Reuse a saved matching completion after an interrupted finalization only if the reviewed candidate and evidence remain current.
+5. Run `finalize` with the same gate and revision, including the snapshot only for `goal`. Verify with `validate` and `status`. Report plan path, mode, status, goal IDs by outcome, changed artifacts, checks, review, risks and any remaining blocker or skipped verification. The ledger alone cannot establish completion.

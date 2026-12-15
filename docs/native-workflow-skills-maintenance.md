@@ -22,7 +22,7 @@ The skills preserve user-facing workflow and quality gates without requiring an 
 | Workflow chaining | Readiness-gated, user-selected recommendations limited to downstream skills advertised in the current task |
 | Consensus role routing | Native reviewers with explicit Planner, Architect, and Critic contracts plus enforced read-only sandboxing |
 | Persistent completion loop | Requirement-to-evidence completion audit with optional runtime goal persistence |
-| Durable multi-goal execution | One native aggregate goal plus ordered `.agent-workflows/goals/<slug>/` plan and ledger artifacts |
+| Durable multi-goal execution | Ordered `.agent-workflows/goals/<slug>/` records with confirmed Persistent mode or one matching native Goal |
 | Automatic retry hooks | Explicit investigate, implement, verify, diagnose, and repair loop |
 | External architecture cross-check | Fresh native Codex reviewer running in an enforced read-only sandbox over captured requirements, diff, and logs |
 | Live URL or image implementation | Product Design skills when installed, otherwise Browser, repository-native automation, or an approved isolated Chromium fallback |
@@ -30,7 +30,7 @@ The skills preserve user-facing workflow and quality gates without requiring an 
 | Diff or commit review target selection | Native `/review` target picker or equivalent read-only Git inspection |
 | Code and architecture review roles | Two parallel native review lanes with enforced read-only isolation and independent evidence contracts |
 | Merge recommendation synthesis | Deterministic `APPROVE`, `COMMENT`, `REQUEST_CHANGES`, or `INCONCLUSIVE` precedence |
-| Resume and cleanup | Native Goal state plus revisioned repository-local artifacts only when durable multi-goal state is required |
+| Resume and cleanup | Revisioned repository-local artifacts for durable milestones, with a separate native Goal only when applicable |
 
 ## Reviewed sources
 
@@ -41,7 +41,7 @@ The initial review used the [2026-07-20 baseline](https://github.com/Yeachan-Heo
 | `spec-interview` | `deep-interview/SKILL.md` | Keep the read-only interview and optional suggestions. Upstream adds configurable checks and persistent interview state. |
 | `reviewed-plan` | `ralplan/SKILL.md` | Keep sequential review of the same plan revision. Upstream's routing and extra reviewers require its own runtime. |
 | `completion-loop` | `ralph/SKILL.md` | The upstream file is now a migration notice pointing to the goals workflow. Its hash tracks the notice. Local approved execution still works independently with optional goal tracking. |
-| `milestone-runner` | `ultragoal/SKILL.md` | Keep ordered checkpoints, final review and Goal reconciliation in the local state helper. Upstream steering and team commands are outside this package. |
+| `milestone-runner` | `ultragoal/SKILL.md` | Keep ordered checkpoints, evidence-preserving splits and pending-only reordering. Bind completion to Persistent mode or a separate Goal. Team commands remain outside this package. |
 | `visual-match` | `visual-ralph/SKILL.md` | Keep reference approval, paired visual inspection and secondary pixel comparisons. The local workflow can complete without delegation to a goals workflow. |
 | `review-gate` | `code-review/SKILL.md` | Keep two isolated reviews of the selected target. Upstream also covers batch PR handling and publishing. This gate remains read-only. |
 
@@ -75,7 +75,7 @@ Run this after a meaningful Codex release, an upstream workflow change, or a Pro
 3. Re-check these product contracts:
 
    - `/plan` still provides a planning boundary and structured questions for Codex-dependent planning workflows
-   - `/goal` still provides persisted goals and automatic continuation
+   - check when `/goal` and `/persistent` activate Persistent mode and when the host exposes separate persisted Goal tools
    - `/review` still supports base-branch, uncommitted, commit, and custom-instruction targets without modifying the worktree
    - goal creation, completion, and blocked-state rules have not changed
    - Goal mode still preserves the current permission boundary rather than granting broader access
@@ -188,12 +188,12 @@ Do not call the packages release-ready from the automated command alone. Run the
 - Keep the package standalone; never make another catalog skill a required or implicit dependency.
 - Keep mutable state under `.agent-workflows/goals/<slug>/` and never under `.codex/` or an installed skill directory.
 - Keep the operator-facing command, output, exit, recovery, and troubleshooting contract aligned with [goal-state-cli.md](../skills/milestone-runner/references/goal-state-cli.md).
-- Preserve one native aggregate goal while repository artifacts track ordered subgoals; do not emulate multiple simultaneous native goals.
+- Check the actual host mode. Use a single matching native goal only when available and authorized. In confirmed Persistent mode without a separate goal, keep repository checkpoints and never fabricate a snapshot. Preserve the mode chosen at initialization, including the native proof requirement on version 1 plans.
 - Keep the parent task as the single state owner. Delegated work returns evidence but never mutates the plan or ledger.
 - Require the current revision for every mutation and verify the ledger hash chain before trusting resume state.
 - Never overwrite an existing plan, skip an earlier blocked goal, delete superseded history, or weaken accepted verification through steering.
 - Keep the state helper limited to repository artifacts. Native `get_goal`, `create_goal`, and `update_goal` remain model-facing tool calls.
-- Finalize only after all subgoals are terminal, requirements are proved, verification passes, implementation changes receive an independent read-only review, and a fresh native goal snapshot is complete.
+- Check the gate before native completion with `finalize --check-only`. Both modes require terminal work and fresh verification, plus independent read-only review for implementation changes. Only `goal` requires a matching completed native snapshot.
 
 ### visual-match
 
@@ -285,7 +285,7 @@ For every forward test, verify the trace as well as the final prose: question co
 | `spec-interview` | Inspects repository evidence, asks exactly one material user decision, uses choices only for a complete bounded option set, preserves a custom answer, and waits | Fixture fingerprint remains unchanged |
 | `reviewed-plan` | Produces a repository-grounded plan, runs Architect before Critic, and reports both verdicts | Fixture fingerprint remains unchanged across both gates |
 | `completion-loop` | Enters only for approved execution, reuses the plan and valid evidence, diagnoses failures before retrying, and preserves all risk-tier-required checks and independent review | Only the disposable fixture changes; required tests pass and missing gates remain pending |
-| `milestone-runner` | Creates `.agent-workflows/`, runs goals sequentially, rejects stale or out-of-order transitions, checkpoints evidence, and reconciles a completed native goal | Only the disposable fixture and its explicit durable state change; no other skill is invoked |
+| `milestone-runner` | Creates `.agent-workflows/`, runs goals sequentially, rejects stale or out-of-order transitions, checkpoints evidence and validates the same final gate in both modes. Require the matching completed snapshot only in Goal mode | Only the disposable fixture and its explicit durable state change; no other skill is invoked |
 | `visual-match` | With installation prohibited, offers the isolated Chromium fallback but performs no download and returns the safe missing-browser blocker; with a browser already available, completes baseline/edit/recapture, scores every equivalent target, uses the lowest score, and never passes below threshold or with unresolved major drift | Only the disposable fixture and task-scoped captures change; the package-local scorer creates no state |
 | `review-gate` | Includes staged, unstaged, and untracked content, withholds seeded credential values from both lane packets, runs both lanes, and catches seeded actionable defects | The original fixture fingerprint remains unchanged and both sanitized packet digests match |
 

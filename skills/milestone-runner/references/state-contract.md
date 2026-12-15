@@ -31,7 +31,9 @@ The helper never edits `.gitignore`. Whether the target repository tracks these 
 
 ## Initialization input
 
-Pass a UTF-8 JSON object to `init --spec`:
+Use `init --mode persistent` only in confirmed Persistent mode without a separate goal. `--mode goal` is the default and requires the native completion result. Version 2 binds `mode` to the creation event. Version 1 plans retain their original schema, hashes and native completion requirement. The helper cannot detect or change the host mode.
+
+Pass a UTF-8 JSON object to `init --spec`.
 
 ```json
 {
@@ -100,7 +102,7 @@ A failing check, uncertainty, or slow progress is not automatically a blocker. E
 
 ## Final quality gate
 
-Pass this shape to `finalize --quality-gate-file` after the native goal is complete:
+Use this shape for `finalize --quality-gate-file`. Add `--check-only` to validate the local gate before any native completion.
 
 ```json
 {
@@ -116,6 +118,11 @@ Pass this shape to `finalize --quality-gate-file` after the native goal is compl
       "requirement": "Preserve backward compatibility.",
       "status": "proved",
       "evidence": "Compatibility tests passed against both representations."
+    },
+    {
+      "requirement": "Do not change production data directly.",
+      "status": "proved",
+      "evidence": "All migration checks ran against disposable fixtures without production access."
     },
     {
       "requirement": "The old and new representations are covered.",
@@ -152,22 +159,23 @@ Use each durable requirement's exact text as its `requirement`: the plan objecti
 
 Set `implementation_changed` to `true` when implementation artifacts changed; its review must then be `passed`. Set it to `false` for a non-implementation workflow and use review status `not_required` with a concrete explanation. Every listed requirement must be `proved` and every verification item must be `passed`.
 
-Save the completed goal object returned by the successful `update_goal` call before making another goal query. A later `get_goal` may return no active goal after completion. The helper accepts either one direct goal object or one top-level `goal` object, rejects ambiguous nested candidates, and requires a `complete` goal whose objective matches either the original objective or the generated aggregate goal.
+For `persistent`, finalize without a snapshot. For `goal`, save the completed goal object returned by the successful `update_goal` call before making another goal query. A later `get_goal` may return no active goal after completion. The helper accepts either one direct goal object or one top-level `goal` object, rejects ambiguous nested candidates, and requires status `complete` with an objective matching either the stored objective or the generated aggregate goal exactly. Neither snapshot field is trimmed.
 
 ## Commands
 
 Run every command with `--repo-root <repo>`. Mutations after initialization require the current revision from `status`. See [goal-state-cli.md](goal-state-cli.md) for output fields, exit behavior, recovery semantics, platform boundaries, and troubleshooting.
 
 ```text
-goal_state.py --repo-root <repo> init --slug <slug> --spec <file>
+goal_state.py --repo-root <repo> init --slug <slug> --mode goal|persistent --spec <file>
 goal_state.py --repo-root <repo> status --slug <slug>
 goal_state.py --repo-root <repo> validate --slug <slug>
 goal_state.py --repo-root <repo> start --slug <slug> --expected-revision <n> [--goal-id G001]
 goal_state.py --repo-root <repo> checkpoint --slug <slug> --expected-revision <n> --goal-id G001 --status complete|blocked --evidence-file <file>
 goal_state.py --repo-root <repo> resume --slug <slug> --expected-revision <n> --goal-id G001 --reason <text>
 goal_state.py --repo-root <repo> append --slug <slug> --expected-revision <n> --goal-file <file> --reason <text>
-goal_state.py --repo-root <repo> replace --slug <slug> --expected-revision <n> --goal-id G001 --goal-file <file> --reason <text>
-goal_state.py --repo-root <repo> finalize --slug <slug> --expected-revision <n> --quality-gate-file <file> --goal-snapshot-file <file>
+goal_state.py --repo-root <repo> replace --slug <slug> --expected-revision <n> --goal-id G001 --goal-file <file> [--goal-file <file> ...] --reason <text>
+goal_state.py --repo-root <repo> reorder --slug <slug> --expected-revision <n> --order G003 G002 --reason <text>
+goal_state.py --repo-root <repo> finalize --slug <slug> --expected-revision <n> --quality-gate-file <file> [--check-only | --goal-snapshot-file <file>]
 ```
 
-`append` and `replace` accept one goal object with the same fields as an initialization goal. Replacement is limited to `pending` or `blocked` work. The original entry remains `superseded`; history is never deleted.
+Each `--goal-file` contains one new initialization goal with a fresh ID. Replacement is limited to `pending` or `blocked` work. The original entry remains `superseded`. For a split, supply multiple files in execution order. Together they must retain every original acceptance criterion and verification string verbatim. `reorder` requires every pending ID exactly once and leaves all other entries in place.

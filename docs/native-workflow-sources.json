@@ -1,5 +1,5 @@
 {
-  "reviewed_at": "2026-12-15",
+  "reviewed_at": "2026-12-16",
   "upstream": {
     "repository": "https://github.com/Yeachan-Heo/oh-my-codex.git",
     "ref": "refs/heads/main",
@@ -44,6 +44,7 @@
       ],
       "Goal mode and /goal": [
         "Set or view a task goal with `/goal`",
+        "On supported models, `/persistent` and `/goal` both turn on Persistent mode.",
         "keeps the goal attached to the active chat",
         "Starting a goal doesn't grant ChatGPT broader access."
       ],

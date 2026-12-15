@@ -1,4 +1,4 @@
 interface:
   display_name: "GitHub PR Review"
-  short_description: "Review GitHub PRs with gh and post comments"
-  default_prompt: "Use $github-pr-review to review a GitHub pull request with gh, collect context, draft findings, and post a review only after approval."
+  short_description: "Review current PR changes and revisit prior findings"
+  default_prompt: "Use $github-pr-review to review a GitHub pull request against its current head and base, check existing threads, draft findings, and post a review only after approval."

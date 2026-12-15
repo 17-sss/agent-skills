@@ -152,7 +152,7 @@ Leave the history unchanged.
 
 ### github-pr-review
 
-[Review an existing PR](skills/github-pr-review/SKILL.md) with Git, `gh` and relevant tests. Findings point to changed lines. Review comments stay in the draft until you authorize posting.
+[Review an existing PR](skills/github-pr-review/SKILL.md) against its current head and base. Recheck existing threads and anchor findings to changed lines. Review comments stay in the draft until you authorize posting.
 
 Usage example:
 

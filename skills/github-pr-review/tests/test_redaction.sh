@@ -11,10 +11,12 @@ export FAKE_SECRET_TOKEN='redaction-env-should-not-leak'
 export FAKE_GH_LOG="$TEST_TMP/gh.log"
 : >"$FAKE_GH_LOG"
 reviewed_sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+base_sha=cccccccccccccccccccccccccccccccccccccccc
+revisions=(--commit-sha "$reviewed_sha" --base-sha "$base_sha" --base-ref main)
 
 assert_not_contains() {
   local file=$1 pattern=$2
-  if grep -qF "$pattern" "$file"; then
+  if grep -qF -- "$pattern" "$file"; then
     printf 'not ok - %s still contains %s\n' "$file" "$pattern" >&2
     cat "$file" >&2
     exit 1
@@ -23,7 +25,7 @@ assert_not_contains() {
 
 assert_contains() {
   local file=$1 pattern=$2
-  if ! grep -qF "$pattern" "$file"; then
+  if ! grep -qF -- "$pattern" "$file"; then
     printf 'not ok - %s missing %s\n' "$file" "$pattern" >&2
     cat "$file" >&2
     exit 1
@@ -51,7 +53,7 @@ printf 'review body\n' > "$body"
 
 post_out="$TEST_TMP/post.out"
 post_err="$TEST_TMP/post.err"
-if bash "$SKILL_DIR/scripts/post_review.sh" OWNER/REPO#1 "$body" --commit-sha "$reviewed_sha" >"$post_out" 2>"$post_err"; then
+if bash "$SKILL_DIR/scripts/post_review.sh" OWNER/REPO#1 "$body" "${revisions[@]}" >"$post_out" 2>"$post_err"; then
   printf 'not ok - post_review should fail under fake gh\n' >&2
   exit 1
 fi
@@ -84,22 +86,24 @@ export FAKE_INACTIVE_AUTH_FAIL=1
 export FAKE_REVIEW_SUCCEED=1
 active_out="$TEST_TMP/active.out"
 active_err="$TEST_TMP/active.err"
-bash "$SKILL_DIR/scripts/post_review.sh" OWNER/REPO#1 "$body" --commit-sha "$reviewed_sha" >"$active_out" 2>"$active_err"
+bash "$SKILL_DIR/scripts/post_review.sh" OWNER/REPO#1 "$body" "${revisions[@]}" >"$active_out" 2>"$active_err"
 assert_contains "$FAKE_GH_LOG" 'auth status --active --hostname github.com'
-assert_contains "$FAKE_GH_LOG" 'pr view 1 --repo OWNER/REPO --json headRefOid --jq .headRefOid'
-assert_contains "$FAKE_GH_LOG" 'pr review 1 --repo OWNER/REPO --comment'
+assert_contains "$FAKE_GH_LOG" 'pr view https://github.com/OWNER/REPO/pull/1 --json'
+assert_contains "$FAKE_GH_LOG" "commit_id=$reviewed_sha"
+assert_contains "$active_out" 'https://github.com/OWNER/REPO/pull/1#pullrequestreview-2'
+assert_contains "$FAKE_GH_LOG" '--method POST repos/OWNER/REPO/pulls/1/reviews -f event=COMMENT'
 printf 'ok 4 - posting uses the active identity and verifies the reviewed head\n'
 
 : >"$FAKE_GH_LOG"
 export FAKE_HEAD_SHA=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 drift_out="$TEST_TMP/drift.out"
 drift_err="$TEST_TMP/drift.err"
-if bash "$SKILL_DIR/scripts/post_review.sh" OWNER/REPO#1 "$body" --commit-sha "$reviewed_sha" >"$drift_out" 2>"$drift_err"; then
+if bash "$SKILL_DIR/scripts/post_review.sh" OWNER/REPO#1 "$body" "${revisions[@]}" >"$drift_out" 2>"$drift_err"; then
   printf 'not ok - post_review should stop after PR head drift\n' >&2
   exit 1
 fi
 assert_contains "$drift_err" 'PR head moved from reviewed SHA'
-if grep -F 'pr review' "$FAKE_GH_LOG" >/dev/null; then
+if grep -F -- '--method POST' "$FAKE_GH_LOG" >/dev/null; then
   printf 'not ok - post_review mutated GitHub after detecting head drift\n' >&2
   cat "$FAKE_GH_LOG" >&2
   exit 1
@@ -162,4 +166,123 @@ EOF
   printf 'ok 8 - interrupted capture cleans FIFOs and does not expose raw output\n'
 fi
 
-printf 'All github-pr-review redaction tests passed\n'
+unset FAKE_HEAD_SHA
+export FAKE_COLLECT=1
+collector="$SKILL_DIR/scripts/collect_pr_context.sh"
+poster="$SKILL_DIR/scripts/post_review.sh"
+: > "$FAKE_GH_LOG"
+stable="$TEST_TMP/stable"
+bash "$collector" topic --repo OWNER/REPO -o "$stable" > "$collect_out" 2>"$collect_err"
+assert_private_tree "$stable"
+assert_contains "$stable/manifest.txt" "head_sha=$reviewed_sha"
+assert_contains "$stable/manifest.txt" "base_sha=$base_sha"
+assert_contains "$stable/manifest.txt" 'base_ref=main'
+assert_contains "$FAKE_GH_LOG" 'pr diff https://github.com/OWNER/REPO/pull/1'
+assert_not_contains "$stable/pr-view.json" 'redaction-test-value'
+assert_contains "$stable/pr-diff.patch" 'fixture'
+if bash "$collector" topic -o "$stable" > "$collect_out" 2>"$collect_err"; then exit 1; fi
+assert_contains "$collect_err" "must be empty"
+printf 'ok 9 - collection pins the resolved PR, publishes a private manifest and refuses reuse\n'
+
+for failure in "FAKE_HEAD_SHA=$base_sha" "FAKE_BASE_SHA=$reviewed_sha" "FAKE_BASE_NAME=release" "FAKE_NUMBER=2" "FAKE_RECHECK_FAIL=1" "FAKE_HEAD_SHA=invalid"; do
+  : > "$FAKE_GH_LOG"
+  discarded="$TEST_TMP/$failure"
+  if env "$failure" bash "$collector" OWNER/REPO#1 -o "$discarded" > "$collect_out" 2>"$collect_err"; then
+    printf 'not ok - accepted inconsistent collection %s\n' "$failure" >&2
+    exit 1
+  fi
+  [[ ! -e "$discarded/manifest.txt" && ! -e "$discarded/pr-view.json" && ! -e "$discarded/pr-diff.patch" ]]
+  [[ -z "$(find "$discarded" -name '.collect.*')" ]]
+  if env "$failure" bash "$poster" OWNER/REPO#1 "$body" "${revisions[@]}" > "$post_out" 2>"$post_err"; then
+    printf 'not ok - posted with incompatible target %s\n' "$failure" >&2
+    exit 1
+  fi
+  assert_not_contains "$FAKE_GH_LOG" '--method POST'
+done
+printf 'ok 10 - drift, invalid identity and unavailable recheck discard partial data and prevent posting\n'
+
+: > "$FAKE_GH_LOG"
+if bash "$poster" OWNER/REPO#1 "$body" --commit-sha "$reviewed_sha" >"$post_out" 2>"$post_err"; then exit 1; fi
+assert_contains "$post_err" '--base-sha'
+bash "$poster" OWNER/REPO#1 "$body" "${revisions[@]}" --dry-run >"$post_out" 2>"$post_err"
+assert_not_contains "$FAKE_GH_LOG" '--method POST'
+assert_contains "$post_out" 'review was not posted'
+printf 'ok 11 - incomplete revision inputs and dry-runs cannot post\n'
+
+for event in --approve --request-changes; do
+  bash "$poster" https://github.com/OWNER/REPO/pull/1 "$body" "${revisions[@]}" "$event" >"$post_out" 2>"$post_err"
+  assert_contains "$post_out" '#pullrequestreview-2'
+done
+assert_contains "$FAKE_GH_LOG" 'event=APPROVE'
+assert_contains "$FAKE_GH_LOG" 'event=REQUEST_CHANGES'
+for failure in "FAKE_RECEIPT_ACCOUNT=other" "FAKE_RECEIPT_SHA=$base_sha"; do
+  : > "$FAKE_GH_LOG"
+  if env "$failure" bash "$poster" 1 --repo OWNER/REPO "$body" "${revisions[@]}" >"$post_out" 2>"$post_err"; then exit 1; fi
+  assert_contains "$post_err" 'Check GitHub before retrying'
+  [[ "$(grep -c -- '--method POST' "$FAKE_GH_LOG")" -eq 1 ]]
+done
+printf 'ok 12 - explicit events and response identity verified without duplicate retries\n'
+: > "$FAKE_GH_LOG"
+reject_ambiguous_post() {
+  if bash "$poster" OWNER/REPO#1 "$body" "${revisions[@]}" "$@" > "$post_out" 2>"$post_err"; then
+    printf 'not ok - ambiguous review request was accepted\n' >&2
+    exit 1
+  fi
+}
+reject_ambiguous_post --comment --approve
+reject_ambiguous_post --approve --request-changes
+reject_ambiguous_post --repo OTHER/REPO
+reject_ambiguous_post --base-ref develop
+reject_ambiguous_post --base-sha "$reviewed_sha"
+reject_ambiguous_post --commit-sha "$base_sha"
+if bash "$collector" OWNER/REPO#1 --repo OWNER/OTHER -o "$TEST_TMP/conflict" > "$collect_out" 2>"$collect_err"; then exit 1; fi
+assert_contains "$collect_err" 'conflicting repository'
+[[ ! -s "$FAKE_GH_LOG" ]]
+printf 'ok 13 - conflicting target, revision and review event arguments fail before contacting GitHub\n'
+
+mkdir "$TEST_TMP/occupied"
+touch "$TEST_TMP/occupied/"$'\n'
+if bash "$collector" 1 --repo OWNER/REPO -o "$TEST_TMP/occupied" > "$collect_out" 2>"$collect_err"; then exit 1; fi
+assert_contains "$collect_err" 'must be empty'
+[[ -f "$TEST_TMP/occupied/"$'\n' ]]
+bash "$collector" git@github.com:OWNER/REPO.git/pull/1 --repo owner/repo -o "$TEST_TMP/ssh" > "$collect_out" 2>"$collect_err"
+assert_contains "$TEST_TMP/ssh/manifest.txt" 'repo=OWNER/REPO'
+bash "$poster" 1 --repo owner/repo "$body" "${revisions[@]}" --dry-run > "$post_out" 2>"$post_err"
+assert_contains "$post_out" 'review was not posted'
+printf 'ok 14 - collector preserves unusual existing filenames and normalizes equivalent repository names\n'
+
+: > "$FAKE_GH_LOG"
+for ref in topic 1 OWNER/REPO#1; do
+  bash "$poster" "$ref" "$body" --commit-sha "$reviewed_sha" --dry-run >"$post_out" 2>"$post_err"
+  assert_contains "$post_out" 'repos/OWNER/REPO/pulls/1/reviews'
+  assert_contains "$post_err" 'Head-only preview'
+  if FAKE_HEAD_SHA=$base_sha bash "$poster" "$ref" "$body" --commit-sha "$reviewed_sha" --dry-run >"$post_out" 2>"$post_err"; then exit 1; fi
+  assert_contains "$post_err" 'PR head moved'
+done
+for ref in topic 1; do
+  if bash "$poster" "$ref" "$body" "${revisions[@]}" >"$post_out" 2>"$post_err"; then exit 1; fi
+  assert_contains "$post_err" 'reviewed PR URL'
+done
+assert_not_contains "$FAKE_GH_LOG" '--method POST'
+printf 'ok 15 - branch and local-number previews still check the head without relaxing posting requirements\n'
+
+for suffix in '#discussion_r42' '?diff=split' '/files#diff-123'; do
+  url="https://github.com/OWNER/REPO/pull/1$suffix"
+  : > "$FAKE_GH_LOG"
+  bash "$poster" "$url" "$body" "${revisions[@]}" --dry-run >"$post_out" 2>"$post_err"
+  assert_contains "$FAKE_GH_LOG" 'pr view https://github.com/OWNER/REPO/pull/1 --json'
+  assert_not_contains "$FAKE_GH_LOG" "$suffix"
+  assert_not_contains "$FAKE_GH_LOG" '--method POST'
+  : > "$FAKE_GH_LOG"
+  if bash "$collector" "$url" --repo OTHER/REPO > "$collect_out" 2>"$collect_err"; then exit 1; fi
+  assert_contains "$collect_err" 'conflicting repository'
+  [[ ! -s "$FAKE_GH_LOG" ]]
+done
+printf 'ok 16 - discussion and file URLs pin the same PR and reject conflicting repositories\n'
+
+bash "$collector" -o "$TEST_TMP/current" > "$collect_out" 2>"$collect_err"
+assert_contains "$TEST_TMP/current/manifest.txt" 'url=https://github.com/OWNER/REPO/pull/1'
+assert_contains "$FAKE_GH_LOG" 'pr view --json'
+assert_contains "$FAKE_GH_LOG" 'pr diff https://github.com/OWNER/REPO/pull/1'
+printf 'ok 17 - omitted PR resolves the current branch once and pins subsequent reads\n'
+printf 'All github-pr-review redaction and revision tests passed\n'

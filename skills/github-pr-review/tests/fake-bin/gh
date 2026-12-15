@@ -22,25 +22,44 @@ case "$cmd" in
       printf 'reviewer\n'
       exit 0
     fi
+    if [[ "$*" == *"--method POST repos/OWNER/REPO/pulls/1/reviews"* ]]; then
+      [[ "$*" == *"body=@-"* && "$(cat)" == "review body" ]] || exit 20
+      if [[ "${FAKE_REVIEW_SUCCEED:-0}" == "1" ]]; then
+        case "$*" in
+          *"event=COMMENT "*) state=COMMENTED ;;
+          *"event=APPROVE "*) state=APPROVED ;;
+          *"event=REQUEST_CHANGES "*) state=CHANGES_REQUESTED ;;
+          *) exit 21 ;;
+        esac
+        printf '{"id":2,"state":"%s","html_url":"https://github.com/OWNER/REPO/pull/1#pullrequestreview-2","user":{"login":"%s"},"commit_id":"%s"}\n' \
+          "$state" "${FAKE_RECEIPT_ACCOUNT:-reviewer}" "${FAKE_RECEIPT_SHA:-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa}"
+        exit 0
+      fi
+      printf 'HTTP 403 Authorization: token=%s\n' "$redaction_sentinel" >&2
+      exit 1
+    fi
     ;;
   pr)
     sub=${1:-}
     shift || true
     case "$sub" in
-      review)
-        [[ "${FAKE_REVIEW_SUCCEED:-0}" == "1" ]] && exit 0
-        printf 'HTTP 403 Authorization: token=%s\n' "$redaction_sentinel" >&2
-        exit 1
-      ;;
       view)
-        if [[ "$*" == *"--jq .headRefOid"* ]]; then
-          printf '%s\n' "${FAKE_HEAD_SHA:-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa}"
+        if [[ "$*" == *"--json number,url,baseRefName,baseRefOid,headRefOid" ]]; then
+          [[ "${FAKE_RECHECK_FAIL:-0}" == 0 ]] || exit 23
+          printf '{"url":"https://github.com/OWNER/REPO/pull/%s","number":%s,"baseRefName":"%s","baseRefOid":"%s","headRefOid":"%s"}\n' \
+            "${FAKE_NUMBER:-1}" "${FAKE_NUMBER:-1}" "${FAKE_BASE_NAME:-main}" \
+            "${FAKE_BASE_SHA:-cccccccccccccccccccccccccccccccccccccccc}" "${FAKE_HEAD_SHA:-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa}"
+          exit 0
+        fi
+        if [[ "${FAKE_COLLECT:-0}" == 1 ]]; then
+          printf '%s\n' '{"url":"https://github.com/OWNER/REPO/pull/1","number":1,"baseRefName":"main","baseRefOid":"cccccccccccccccccccccccccccccccccccccccc","headRefOid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","body":"token=redaction-test-value"}'
           exit 0
         fi
         printf 'HTTP 404 Authorization: token=%s url=https://x-access-token:%s@github.com/OWNER/REPO.git\n' "$redaction_sentinel" "$redaction_sentinel" >&2
         exit 1
         ;;
       diff|checks)
+        if [[ "${FAKE_COLLECT:-0}" == 1 ]]; then printf "fixture\n"; exit 0; fi
         printf 'Authorization: token=%s\n' "$redaction_sentinel" >&2
         exit 1
         ;;

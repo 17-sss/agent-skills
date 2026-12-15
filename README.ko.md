@@ -152,7 +152,7 @@ $commit-history-cleanup
 
 ### github-pr-review
 
-Git과 `gh`, 관련 테스트로 [기존 PR을 검토](skills/github-pr-review/SKILL.md)합니다. 발견한 문제는 변경된 줄에 연결합니다. 게시를 승인하기 전까지 리뷰는 초안으로 남습니다.
+최신 head와 base를 확인하고 [기존 PR을 검토](skills/github-pr-review/SKILL.md)합니다. 이전 스레드를 다시 확인하고 발견한 문제는 변경된 줄에 연결합니다. 게시를 승인하기 전까지 리뷰는 초안으로 남습니다.
 
 사용 예시:
 

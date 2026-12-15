@@ -18,7 +18,7 @@ The first seven groups below contain 14 cross-agent skills. Each can run in Code
 | Design | [`visual-match`](../skills/visual-match/SKILL.md) | Explicit | Comparable renders, image inspection and the bundled Python scoring tools. |
 | Git Workflow | [`commit-helper`](../skills/commit-helper/SKILL.md) | Default | Local Git, a staged diff and the Python message helper. |
 | Git Workflow | [`commit-history-cleanup`](../skills/commit-history-cleanup/SKILL.md) | Explicit | Local Git, a known base and Python 3.9+. Rewriting history requires authorization. |
-| Git Workflow | [`github-pr-review`](../skills/github-pr-review/SKILL.md) | Default | Git, `gh`, PR access and relevant tests. Posting needs approval and GitHub permissions. |
+| Git Workflow | [`github-pr-review`](../skills/github-pr-review/SKILL.md) | Default | GitHub integration or API access. Bundled CLI helpers use Bash, `gh` and Python 3. Posting needs approval and GitHub permissions. |
 | Git Workflow | [`github-pr-publish`](../skills/github-pr-publish/SKILL.md) | Default | Git and `gh`. [Local media uploads](../skills/github-pr-publish/README.md#optional-visual-comparison) also need attachment support, push access and approval. |
 | Project Memory | [`handoff-memory`](../skills/handoff-memory/SKILL.md) | Default | Project files and Python. Git provides freshness and prerequisite evidence when resuming. |
 | Project Memory | [`project-chronicle`](../skills/project-chronicle/SKILL.md) | Default | Git history, project documents and bundled Python helpers for collecting and checking evidence. |

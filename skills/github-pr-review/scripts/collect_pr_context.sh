@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-source "$(dirname "${BASH_SOURCE[0]}")/redaction.sh"
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+source "$SCRIPT_DIR/redaction.sh"
 
 usage() {
   cat <<'USAGE'
@@ -14,8 +15,8 @@ PR_REF may be:
   branch-name
   omitted, to use the current branch PR
 
-The script writes gh pr view, gh pr diff, changed files, checks, and sanitized
-auth/account context to the output directory. It never prints or stores tokens.
+Requires gh and Python 3. Use a fresh or empty output directory. Only a successful
+run with a manifest has a verified start and end revision.
 USAGE
 }
 
@@ -29,16 +30,20 @@ warn() {
 }
 
 prepare_output_dir() {
-  local prefix=$1 safe_name=$2 timestamp=$3 tmp_parent
+  local tmp_parent
   umask 077
   if [[ -z "$OUTPUT_DIR" ]]; then
     tmp_parent=${TMPDIR:-/tmp}
-    OUTPUT_DIR=$(mktemp -d "$tmp_parent/${prefix}-${safe_name}-${timestamp}.XXXXXX") \
+    OUTPUT_DIR=$(mktemp -d "$tmp_parent/github-pr-review.XXXXXXXX") \
       || die "failed to create private output directory"
   else
     [[ ! -L "$OUTPUT_DIR" ]] || die "output directory must not be a symlink: $OUTPUT_DIR"
-    mkdir -p -m 700 "$OUTPUT_DIR"
-    chmod 700 "$OUTPUT_DIR"
+    mkdir -p -m 700 -- "$OUTPUT_DIR"
+    python3 -I -c 'import os, sys
+with os.scandir(sys.argv[1]) as entries:
+    if any(entries):
+        sys.exit("error: output directory must be empty")' "$OUTPUT_DIR"
+    chmod 700 -- "$OUTPUT_DIR"
   fi
 }
 
@@ -70,27 +75,7 @@ require_gh() {
   command -v gh >/dev/null 2>&1 || die "GitHub CLI 'gh' is required."
 }
 
-parse_pr_ref() {
-  local ref=$1
-
-  if [[ "$ref" =~ ^https?://github\.com/([^/]+)/([^/]+)/pull/([0-9]+)(/.*)?$ ]]; then
-    REPO="${BASH_REMATCH[1]}/${BASH_REMATCH[2]}"
-    PR_REF="${BASH_REMATCH[3]}"
-    return
-  fi
-
-  if [[ "$ref" =~ ^git@github\.com:([^/]+)/([^/]+)\.git/pull/([0-9]+)$ ]]; then
-    REPO="${BASH_REMATCH[1]}/${BASH_REMATCH[2]}"
-    PR_REF="${BASH_REMATCH[3]}"
-    return
-  fi
-
-  if [[ "$ref" =~ ^([^/[:space:]]+)/([^#[:space:]]+)#([0-9]+)$ ]]; then
-    REPO="${BASH_REMATCH[1]}/${BASH_REMATCH[2]}"
-    PR_REF="${BASH_REMATCH[3]}"
-    return
-  fi
-}
+source "$SCRIPT_DIR/pr_ref.sh"
 
 run_capture() {
   local label=$1
@@ -101,6 +86,7 @@ run_capture() {
   printf 'collecting %s...\n' "$label"
   if ! capture_command "$out_file" "$err_file" "$@"; then
     classify_error "$err_file"
+    cp -- "$err_file" "$DESTINATION/"
     printf 'failed command: %s (arguments withheld)\n' "$label"
     return 1
   fi
@@ -118,7 +104,7 @@ while [[ $# -gt 0 ]]; do
       ;;
     -R|--repo)
       [[ $# -ge 2 ]] || die "--repo requires OWNER/REPO"
-      REPO=$2
+      set_review_repo "$2"
       shift 2
       ;;
     --output-dir|-o)
@@ -138,9 +124,10 @@ while [[ $# -gt 0 ]]; do
 done
 
 require_gh
+command -v python3 >/dev/null 2>&1 || die "Python 3 is required to verify PR revisions."
 
 if [[ -n "$PR_REF" ]]; then
-  parse_pr_ref "$PR_REF"
+  parse_pr_ref "$PR_REF" collect
 fi
 
 pr_args=()
@@ -151,14 +138,14 @@ if [[ -n "$REPO" ]]; then
   pr_args+=("--repo" "$REPO")
 fi
 
-timestamp=$(date +%Y%m%d-%H%M%S)
-safe_ref=${PR_REF:-current-branch}
-safe_ref=${safe_ref//[^A-Za-z0-9._-]/-}
-prepare_output_dir "github-pr-review" "$safe_ref" "$timestamp"
+prepare_output_dir
+DESTINATION=$OUTPUT_DIR
+OUTPUT_DIR=$(mktemp -d "$DESTINATION/.collect.XXXXXX")
+REDACTION_TEMP_DIRS+=("$OUTPUT_DIR")
 
 auth_file="$OUTPUT_DIR/auth.txt"
 if gh auth status --active --hostname github.com >/dev/null 2>&1; then
-  capture_command "$OUTPUT_DIR/account.tmp" "$OUTPUT_DIR/account.err" gh api user --jq .login || true
+  capture_command "$OUTPUT_DIR/account.tmp" "$OUTPUT_DIR/account.err" gh api user --hostname github.com --jq .login || true
   account=$(cat "$OUTPUT_DIR/account.tmp" 2>/dev/null || true)
   rm -f "$OUTPUT_DIR/account.tmp" "$OUTPUT_DIR/account.err"
   if [[ -n "$account" ]]; then
@@ -173,10 +160,20 @@ else
   warn "GitHub CLI is not authenticated. Public PR reads may work, but posting reviews and private repos require 'gh auth login'."
 fi
 
-view_fields="number,title,body,state,isDraft,author,labels,baseRefName,headRefName,headRefOid,additions,deletions,changedFiles,files,commits,reviews,reviewRequests,reviewDecision,statusCheckRollup,url"
+target_fields="number,url,baseRefName,baseRefOid,headRefOid"
+view_fields="$target_fields,title,body,state,isDraft,author,labels,headRefName,additions,deletions,changedFiles,files,commits,reviews,reviewRequests,reviewDecision,statusCheckRollup"
 
 run_capture "PR metadata JSON" "$OUTPUT_DIR/pr-view.json" "$OUTPUT_DIR/pr-view.err" \
   gh pr view "${pr_args[@]}" --json "$view_fields"
+target=$(python3 -I "$SCRIPT_DIR/review_target.py" <"$OUTPUT_DIR/pr-view.json")
+IFS=$'\t' read -r resolved_repo number head_sha base_sha base_ref <<<"$target"
+if [[ "$PR_REF" =~ ^[0-9]+$ && "$number" != "$PR_REF" ]]; then
+  die "resolved PR number does not match the requested PR"
+fi
+set_review_repo "$resolved_repo"
+PR_REF=$number
+resolved_url="https://github.com/$REPO/pull/$PR_REF"
+pr_args=("$resolved_url")
 
 run_capture "PR metadata text" "$OUTPUT_DIR/pr-view.txt" "$OUTPUT_DIR/pr-view-text.err" \
   gh pr view "${pr_args[@]}"
@@ -193,19 +190,24 @@ fi
 
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   capture_command "$OUTPUT_DIR/local-repo-root.txt" "$OUTPUT_DIR/.capture.err" git rev-parse --show-toplevel || true
-  capture_command "$OUTPUT_DIR/local-git-status.txt" "$OUTPUT_DIR/.capture.err" git status --short || true
+  capture_command "$OUTPUT_DIR/local-git-status.txt" "$OUTPUT_DIR/.capture.err" git --no-optional-locks status --short || true
   rm -f "$OUTPUT_DIR/.capture.err"
 fi
 
-capture_command "$OUTPUT_DIR/url.tmp" "$OUTPUT_DIR/url.err" gh pr view "${pr_args[@]}" --json url --jq .url || true
-resolved_url=$(cat "$OUTPUT_DIR/url.tmp" 2>/dev/null || true)
-rm -f "$OUTPUT_DIR/url.tmp" "$OUTPUT_DIR/url.err"
+run_capture "PR revision recheck" "$OUTPUT_DIR/target.tmp" "$OUTPUT_DIR/target.err" \
+  gh pr view "$resolved_url" --json "$target_fields"
+current=$(python3 -I "$SCRIPT_DIR/review_target.py" <"$OUTPUT_DIR/target.tmp")
+[[ "$current" == "$target" ]] || die "PR target, head or base changed during collection. Discard and recollect."
+rm -f "$OUTPUT_DIR/target.tmp" "$OUTPUT_DIR/target.err"
 {
-  printf 'output_dir=%s\n' "$OUTPUT_DIR"
-  printf 'repo=%s\n' "${REPO:-current-repository}"
-  printf 'pr_ref=%s\n' "${PR_REF:-current-branch}"
+  printf 'output_dir=%s\n' "$DESTINATION"
+  printf 'repo=%s\n' "$REPO"
+  printf 'pr_ref=%s\n' "$PR_REF"
   printf 'url=%s\n' "$resolved_url"
+  printf 'head_sha=%s\nbase_sha=%s\nbase_ref=%s\n' "$head_sha" "$base_sha" "$base_ref"
   printf 'created_at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-} > "$OUTPUT_DIR/manifest.txt"
+} > "$OUTPUT_DIR/.manifest"
 
-printf 'Context written to %s\n' "$OUTPUT_DIR"
+mv -- "$OUTPUT_DIR"/* "$DESTINATION/"
+mv -- "$OUTPUT_DIR/.manifest" "$DESTINATION/manifest.txt"
+printf 'Context written to %s\n' "$DESTINATION"

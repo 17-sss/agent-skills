@@ -1,19 +1,20 @@
 # Agent Adapters
 
-This package is intentionally agent-neutral. The core workflow is `SKILL.md` plus shell scripts that use `gh`, GitHub APIs, local `git`, and repository test commands.
+This package is intentionally agent-neutral. The core workflow uses `SKILL.md` with an authorized GitHub integration or API, local Git and repository tests. The optional helper scripts use Bash, Python 3 and `gh`.
 
 ## Codex
 
 Use `<repo>/.agents/skills/github-pr-review` for one project or `~/.agents/skills/github-pr-review` for your user account. `agents/openai.yaml` is only UI metadata; it does not define the workflow.
 
-`gh` commands that contact GitHub may need sandbox or network escalation in some Codex environments. Use an escalation argument only when the active shell tool schema exposes it and the current approval policy permits it. If both conditions hold and a required `gh` command fails with a likely sandbox or network error, rerun it through that environment's approval path, for example with `sandbox_permissions: "require_escalated"`. Otherwise do not pass an unsupported argument: report the blocked network boundary or use an already-authorized CLI/API route instead of switching to browser automation.
+`gh` commands that contact GitHub may need sandbox or network escalation in some Codex environments. Use an escalation argument only when the active shell tool schema exposes it and the current approval policy permits it. If a read fails because of a sandbox or network limit, follow the current environment’s approval path when permitted. If a write may already have reached GitHub, inspect the result before considering another attempt. If access remains unavailable, do not pass an unsupported argument. Use an already authorized alternative or report the gap.
 
 Useful scoped approval prefixes:
 
 - `["gh", "auth", "status"]`
 - `["gh", "pr", "view"]`
 - `["gh", "pr", "diff"]`
-- `["gh", "api"]`
+
+Treat `gh api` separately. It can mutate remote state, so scope any approval to the exact intended request.
 
 Keep tokens out of prompts, logs, and files. Prefer the authenticated `gh` session.
 
@@ -27,4 +28,4 @@ Reference `SKILL.md` from Cursor rules or commands. Invoke the bundled scripts f
 
 ## Generic Agents
 
-Load `SKILL.md` as procedural instructions. Use the scripts as optional helpers. If the agent has proprietary GitHub connectors, treat them as conveniences only; the baseline path remains `gh` and GitHub REST or GraphQL APIs.
+Load `SKILL.md` as procedural instructions. Use the scripts as optional helpers. Use an authorized GitHub integration when it provides equivalent metadata, diff, thread and revision checks. Fall back to the CLI or APIs for missing fields. The bundled github.com scripts use Bash, `gh` and Python 3.

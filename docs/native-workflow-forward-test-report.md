@@ -2,6 +2,10 @@
 
 This file records behavioral evidence that cannot be established by schema validation alone. Tests run only in disposable Git repositories under `/tmp`; no dependency installation, external write, user-configuration change, or production access is allowed.
 
+## 2026-12-16 local maintenance and isolated Codex checks
+
+The [maintenance report](skill-maintenance-2026-12-16.md) covers the six managed workflows, a GitHub re-review simulation, UI audits and rendered interaction checks. The run includes enforced read-only reviews, a two-stage Persistent workflow using local state and real Chromium captures. All 17 packages also passed separate installation and explicit loading checks in Codex and Claude Code. The loading tests stopped before model inference. Native Goal writes, non-Codex model behavior and public registry rescans remain unverified. Earlier open items below describe their original revisions.
+
 ## 2026-09-22 local maintenance checks
 
 Status: partial behavioral evidence. The local skill-maintenance pass ran 137 unit tests, the validator across all 15 installable packages, 22 commit-helper fixture evaluations, 29 PR-publish shell cases, and 8 PR-review shell cases; all passed. A procedural `ui-click` fixture produced a readable 7,982-byte mono PCM WAV at 44,100 Hz. These tests check scripts and written contracts, not blind agent behavior. See [the maintenance handoff](skill-maintenance-2026-09-22.md) for contract locations, required-reading counts, and safety regression scope.

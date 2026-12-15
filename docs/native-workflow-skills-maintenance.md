@@ -45,7 +45,7 @@ The initial review used the [2026-07-20 baseline](https://github.com/Yeachan-Heo
 | `visual-match` | `visual-ralph/SKILL.md` | Keep reference approval, paired visual inspection and secondary pixel comparisons. The local workflow can complete without delegation to a goals workflow. |
 | `review-gate` | `code-review/SKILL.md` | Keep two isolated reviews of the selected target. Upstream also covers batch PR handling and publishing. This gate remains read-only. |
 
-This comparison covers the source text. The [behavioral test report](native-workflow-forward-test-report.md) records which runtime paths have actually been exercised. The checker looks for content hashes anywhere in the current upstream skill archive, so moving a file without changing its contents still passes.
+The [2026-12-16 maintenance results](skill-maintenance-2026-12-16.md) record the follow-up source checks, comparisons with default Codex behavior and test limits. The [behavioral test report](native-workflow-forward-test-report.md) tracks earlier runs as well. The checker looks for content hashes anywhere in the current upstream skill archive, so moving a file without changing its contents still passes.
 
 ## Suggested cadence
 

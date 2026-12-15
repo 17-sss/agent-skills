@@ -48,7 +48,7 @@ npx skills add 17-sss/agent-skills --skill project-docs --agent codex
 npx skills add 17-sss/agent-skills --skill reviewed-plan --agent codex --global
 ```
 
-A project install can change `skills-lock.json`. Review that file and the installed package together before committing them.
+A project install can change `skills-lock.json`. Review that file and the installed package together before committing them. In the verified CLI 1.11.0 copy installation, `metadata.json` stays in the source catalog. Runtime instructions, references, helpers and `agents/openai.yaml` travel with the skill.
 
 - To browse without installing skills, run `npx skills add 17-sss/agent-skills --list`.
 - To choose skills and agents in an interactive terminal, run `npx skills add 17-sss/agent-skills`.

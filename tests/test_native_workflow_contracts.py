@@ -501,7 +501,6 @@ class NativeWorkflowContractTest(unittest.TestCase):
         )
         self.assertEqual(tuple(sorted(installable or ())), discovered)
         self.assertIn("for name in INSTALLABLE_SKILL_NAMES:", checker_text)
-        self.assertIn("for name in INDEPENDENCE_VALIDATED_SKILL_NAMES:", checker_text)
         self.assertIn("tuple(lines[4:]) not in ((), optional_policy)", checker_text)
         self.assertIn("Empty metadata reference lists are valid", read("docs/native-workflow-skills-maintenance.md"))
 

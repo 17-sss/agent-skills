@@ -33,7 +33,9 @@ NATIVE_WORKFLOW_SKILL_NAMES = (
     "audio-asset-generator",
     "godot-dev-loop",
 )
-INDEPENDENCE_VALIDATED_SKILL_NAMES = (
+# Only these workflows exclude the upstream runtime's vocabulary. Other
+# packages legitimately discuss Git hooks or a game HUD.
+RUNTIME_TERM_CHECK_SKILL_NAMES = (
     *NATIVE_WORKFLOW_SKILL_NAMES,
     "commit-history-cleanup",
     "minimal",
@@ -293,7 +295,9 @@ def validate_frontmatter(skill_dir: Path, errors: list[str]) -> None:
         fail(f"{skill_file.relative_to(REPO_ROOT)} still contains TODO text", errors)
 
 
-def validate_runtime_independence(skill_dir: Path, errors: list[str]) -> None:
+def validate_runtime_independence(
+    skill_dir: Path, errors: list[str], *, check_terms: bool = True
+) -> None:
     if skill_dir.is_symlink():
         fail(f"{skill_dir.relative_to(REPO_ROOT)} is a symlink; skill packages must be self-contained", errors)
         return
@@ -304,7 +308,7 @@ def validate_runtime_independence(skill_dir: Path, errors: list[str]) -> None:
         if path.is_symlink():
             fail(f"{path.relative_to(REPO_ROOT)} is a symlink; skill packages must be self-contained", errors)
             continue
-        if not path.is_file():
+        if not check_terms or not path.is_file():
             continue
         try:
             raw = path.read_bytes()
@@ -557,6 +561,21 @@ def validate_markdown_links(
                 f"{path.relative_to(REPO_ROOT)} links to missing {clean_target}",
                 errors,
             )
+
+
+def validate_installable_package(skill_dir: Path, errors: list[str]) -> None:
+    """Check the files a standalone agent can use without catalog or UI metadata."""
+    before = len(errors)
+    validate_runtime_independence(
+        skill_dir, errors, check_terms=skill_dir.name in RUNTIME_TERM_CHECK_SKILL_NAMES
+    )
+    if len(errors) != before:
+        return
+    validate_frontmatter(skill_dir, errors)
+    validate_bundled_scripts(skill_dir, errors)
+    validate_links(skill_dir, errors)
+    validate_standalone_package(skill_dir, errors)
+    validate_state_contract(skill_dir, errors)
 
 
 def validate_catalog_files(skill_dir: Path, errors: list[str]) -> None:
@@ -1118,21 +1137,8 @@ def main() -> int:
 
     for name in INSTALLABLE_SKILL_NAMES:
         skill_dir = REPO_ROOT / "skills" / name
-        validate_frontmatter(skill_dir, errors)
-        validate_bundled_scripts(skill_dir, errors)
-        validate_links(skill_dir, errors)
+        validate_installable_package(skill_dir, errors)
         validate_catalog_files(skill_dir, errors)
-
-    for name in INDEPENDENCE_VALIDATED_SKILL_NAMES:
-        skill_dir = REPO_ROOT / "skills" / name
-        validate_runtime_independence(skill_dir, errors)
-        validate_standalone_package(skill_dir, errors)
-        validate_state_contract(skill_dir, errors)
-
-    for name in STANDALONE_REFERENCE_RULES:
-        if name in INDEPENDENCE_VALIDATED_SKILL_NAMES:
-            continue
-        validate_standalone_package(REPO_ROOT / "skills" / name, errors)
 
     validate_root_catalog(errors)
     validate_tui_group_manifest(errors)

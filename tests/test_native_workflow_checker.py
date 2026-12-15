@@ -78,7 +78,7 @@ class NativeWorkflowCheckerTest(unittest.TestCase):
             },
         )
         self.assertEqual(
-            set(checker.INDEPENDENCE_VALIDATED_SKILL_NAMES),
+            set(checker.RUNTIME_TERM_CHECK_SKILL_NAMES),
             {
                 *checker.NATIVE_WORKFLOW_SKILL_NAMES,
                 "commit-history-cleanup",
@@ -447,6 +447,42 @@ class NativeWorkflowCheckerTest(unittest.TestCase):
             with redirect_stdout(io.StringIO()):
                 checker.validate_standalone_package(skill_dir, errors)
         self.assertEqual(errors, [])
+
+    def test_every_package_works_as_an_isolated_copy_without_catalog_or_ui_files(self):
+        for name in checker.INSTALLABLE_SKILL_NAMES:
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                package = root / name
+                shutil.copytree(
+                    REPO_ROOT / "skills" / name,
+                    package,
+                    symlinks=True,
+                    ignore=shutil.ignore_patterns("metadata.json", "openai.yaml", "__pycache__"),
+                )
+                errors = []
+                with mock.patch.object(checker, "REPO_ROOT", root):
+                    checker.validate_installable_package(package, errors)
+                self.assertEqual(errors, [])
+
+    def test_catalog_wide_checks_distinguish_domain_terms_from_dependencies(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            package = root / "design-loop"
+            package.mkdir()
+            guide = package / "SKILL.md"
+            guide.write_text("---\nname: design-loop\ndescription: Audit a game HUD.\n---\n")
+            errors = []
+            with mock.patch.object(checker, "REPO_ROOT", root), redirect_stdout(io.StringIO()):
+                checker.validate_installable_package(package, errors)
+                self.assertEqual(errors, [])
+                guide.write_text(guide.read_text() + "Require $visual-match. Store .agent-workflows here.\n")
+                checker.validate_installable_package(package, errors)
+                self.assertTrue(any("references sibling skill visual-match" in e for e in errors))
+                self.assertTrue(any("shared workflow state" in e for e in errors))
+                errors.clear()
+                (package / "external").symlink_to(root / "outside")
+                checker.validate_installable_package(package, errors)
+                self.assertTrue(any("must be self-contained" in e for e in errors))
 
     def test_minimal_package_passes_independence_validators(self):
         skill_dir = REPO_ROOT / "skills" / "minimal"

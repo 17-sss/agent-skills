@@ -96,7 +96,7 @@ Run this after a meaningful Codex release, an upstream workflow change, or a Pro
    - keep every skill installable independently
    - keep optional handoffs recommendation-only and allowlisted; never infer installed skills from the filesystem or catalog
 
-5. Update only the affected `SKILL.md`, scripts, referenced contract, `agents/openai.yaml`, `metadata.json`, root catalog entry, source fingerprint, and checker inventory. Keep `INSTALLABLE_SKILL_NAMES` aligned with every directory containing a `SKILL.md`; keep `NATIVE_WORKFLOW_SKILL_NAMES` limited to native-workflow packages and use `INDEPENDENCE_VALIDATED_SKILL_NAMES` for additional standalone packages that need the same independence, sibling-reference, and state-root checks. If the minimum runtime changes, also update `CODEX_SKILL_NAMES`, `CROSS_AGENT_SKILL_NAMES`, [skill-classification.md](skill-classification.md), and TUI grouping tests. Keep `TUI_SKILL_GROUPS` aligned with the catalog when purpose grouping or experimental status changes.
+5. Update only the affected `SKILL.md`, scripts, referenced contract, `agents/openai.yaml`, `metadata.json`, root catalog entry, source fingerprint, and checker inventory. Keep `INSTALLABLE_SKILL_NAMES` aligned with every directory containing a `SKILL.md`; keep `NATIVE_WORKFLOW_SKILL_NAMES` limited to native-workflow packages. Verify every package in isolation. Reserve `RUNTIME_TERM_CHECK_SKILL_NAMES` for packages where the upstream runtime terminology is always inappropriate. If the minimum runtime changes, also update `CODEX_SKILL_NAMES`, `CROSS_AGENT_SKILL_NAMES`, [skill-classification.md](skill-classification.md), and TUI grouping tests. Keep `TUI_SKILL_GROUPS` aligned with the catalog when purpose grouping or experimental status changes.
 
 6. Run structural validation, banned-dependency checks, official Codex-manual evidence checks, and the isolated forward-test matrix. Inspect the final diff after all validators run.
 
@@ -113,8 +113,8 @@ The [checker](../scripts/check-native-workflow-skills.py) runs offline unless yo
 
 | Scope | Checks |
 | --- | --- |
-| All 17 packages | Discovery, frontmatter, executable helpers, local links, metadata, UI files, both catalogs and CLI grouping. Run `quick_validate.py` when the validator and a Python interpreter with PyYAML are available. |
-| 11 packages in `INDEPENDENCE_VALIDATED_SKILL_NAMES` | The six managed workflows, both experimental skills, `minimal`, `commit-history-cleanup` and `project-docs` receive additional checks for runtime dependencies, cross-skill references and workflow state locations. |
+| All 17 packages | Discovery, frontmatter, executable helpers, local links, symlinks, sibling references, workflow state locations, metadata, UI files, both catalogs and CLI grouping. The test suite also checks each package copied alone without `metadata.json` or `agents/openai.yaml`. Run `quick_validate.py` when the validator and a Python interpreter with PyYAML are available. |
+| 11 packages in `RUNTIME_TERM_CHECK_SKILL_NAMES` | The six managed workflows, both experimental skills, `minimal`, `commit-history-cleanup` and `project-docs` also reject upstream runtime terms. This vocabulary check would misclassify ordinary Git hooks and game HUDs in other packages. |
 | `handoff-memory` and `project-chronicle` | Check that references to the other package remain optional and limited to the documented sections. |
 | Six managed workflows | Check the source manifest locally. Compare the upstream files and Codex capability evidence only with the corresponding network flags. |
 

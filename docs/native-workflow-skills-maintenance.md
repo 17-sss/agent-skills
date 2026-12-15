@@ -215,11 +215,11 @@ Do not call the packages release-ready from the automated command alone. Run the
 
 - Re-check native `/review` target semantics before changing scope resolution.
 - Keep current changes inclusive of staged, unstaged, and untracked files.
-- Preserve two independent, tool-enforced read-only lanes and never approve when either lane is unavailable or evidence-free.
+- Preflight isolation before building packets. Preserve two independent, tool-enforced read-only lanes and never approve when either lane is unavailable or evidence-free. Retry only an operationally failed lane when the same-task evidence and all identities remain valid.
 - Use target-specific snapshots for current changes, commits, branch ranges, and file audits. Keep the original-target fingerprint in the parent context and give each lane an identical sanitized, non-writable packet.
 - Never put credential values or private keys in reviewer prompts, packets, temporary copies, or output. Restrict lane visibility to the sanitized packet when sensitive material exists; return `INCONCLUSIVE` when that isolation or material evidence is unavailable.
 - Keep file audits usable outside Git, and run any confirming checks only in a no-write or disposable environment with caches redirected.
-- Recompute the complete live content-and-filesystem-identity fingerprint after both lanes; `git status` is context, not a mutation detector.
+- Recompute the complete target and packet fingerprints after both lanes. Exercise the local helper on staged, unstaged and untracked bytes, mode and symlink changes, moving refs, non-Git files and packet drift. A fingerprint cannot enforce isolation.
 - Keep each review lane terminal so the two-lane workflow cannot recursively invoke itself.
 - Keep priority separate from the merge-blocking flag and retain architecture `WATCH` or `BLOCK` concerns visibly.
 - Do not restore runtime phase state, external advisor shims, universal complexity thresholds, or automatic fixes.

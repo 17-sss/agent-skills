@@ -1,12 +1,14 @@
 {
   "name": "review-gate",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "organization": "17-sss",
-  "date": "July 2026",
-  "abstract": "Strict read-only pre-PR or pre-merge gate for final readiness and high-risk changes. It keeps credential values out of reviewer packets, runs sandbox-isolated correctness and architecture lanes over content-pinned projections, and applies a deterministic readiness verdict while leaving routine review to native review tooling.",
+  "date": "December 2026",
+  "abstract": "Strict read-only pre-PR or pre-merge gate for final readiness and high-risk changes. It preflights isolation, checks local target and packet integrity, rejects incomplete inventories, and requires independent correctness and architecture evidence, leaving routine review to native review tooling.",
   "references": [
     "https://developers.openai.com/codex/codex-manual.md",
     "https://learn.chatgpt.com/docs/code-review",
-    "https://learn.chatgpt.com/docs/agent-configuration/subagents"
+    "https://learn.chatgpt.com/docs/agent-configuration/subagents",
+    "https://git-scm.com/docs/git-ls-files",
+    "https://git-scm.com/docs/git-merge-base"
   ]
 }

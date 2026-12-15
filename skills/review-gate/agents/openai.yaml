@@ -1,6 +1,6 @@
 interface:
   display_name: "Codex · Review Gate"
   short_description: "Strict pre-PR and pre-merge review gate"
-  default_prompt: "Use $review-gate as the final pre-PR or pre-merge gate for this high-risk change: capture a sensitivity-screened snapshot, run sandbox-isolated correctness and architecture lanes, then return a deterministic readiness verdict."
+  default_prompt: "Use $review-gate as the final pre-PR or pre-merge gate for this high-risk change: verify isolation, fingerprint the target, run independent reviews on identical screened evidence, then recheck the target and return a verdict."
 policy:
   allow_implicit_invocation: false

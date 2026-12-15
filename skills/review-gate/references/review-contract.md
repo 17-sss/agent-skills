@@ -27,6 +27,18 @@ If evidence is incomplete, omit the finding or label it as a validation gap. Do 
 
 Sensitive-value redaction is evidence, not a defect by itself. A structural redaction marker may support a finding that a credential was committed or exposed, but never reproduce the value. If hidden material is necessary to validate behavior, scope, or impact, treat the affected decision as `INCONCLUSIVE` rather than weakening the redaction boundary.
 
+In a change review, require an explicit comparison for each finding. Name the previous behavior, changed behavior and trigger. A nearby edit does not establish that the change caused a pre-existing defect. Put unsupported attribution or an ambiguous product expectation under gaps. For a selected-file audit, a concrete defect in the selected bytes is enough.
+
+## Retry an interrupted review
+
+If one lane fails operationally, the verdict remains `INCONCLUSIVE` pending a valid replacement. Within this task only, retry just that lane when all of the following hold.
+
+- The completed lane supplied substantive evidence under verified isolation.
+- The original target, requirements, guidance, screened packet, digest, check results and review instructions are unchanged. Recompute the fingerprints and recheck isolation before retrying.
+- The replacement is fresh, receives the same packet and never sees the other lane's result. The parent rechecks everything after both results are present.
+
+Do not retry a valid negative verdict to obtain approval. A material input change, failed integrity check, lost isolation, missing identity or new task invalidates reuse. Preserve the old inconclusive result and run both lanes for any fresh gate. Store no global review cache.
+
 ## Lane statuses
 
 Correctness lane:

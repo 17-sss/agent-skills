@@ -541,6 +541,7 @@ class NativeWorkflowContractTest(unittest.TestCase):
             "visual-match",
             "handoff-memory",
             "project-chronicle",
+            "project-docs",
             "github-pr-review",
             "github-pr-publish",
             "commit-helper",
@@ -592,6 +593,7 @@ class NativeWorkflowContractTest(unittest.TestCase):
             "visual-match",
             "handoff-memory",
             "project-chronicle",
+            "project-docs",
             "github-pr-review",
             "github-pr-publish",
             "commit-helper",
@@ -606,7 +608,7 @@ class NativeWorkflowContractTest(unittest.TestCase):
             "experimental": {"audio-asset-generator", "godot-dev-loop"},
             "git-workflow": {"commit-helper", "github-pr-review", "github-pr-publish"},
             "planning": {"spec-interview"},
-            "project-memory": {"handoff-memory", "project-chronicle"},
+            "project-memory": {"handoff-memory", "project-chronicle", "project-docs"},
         }
         self.assertEqual(len(groups), len(manifest["plugins"]))
         self.assertEqual(
@@ -642,6 +644,7 @@ class NativeWorkflowContractTest(unittest.TestCase):
             "visual-match",
             "godot-dev-loop",
             "project-chronicle",
+            "project-docs",
         }:
             ui = read(f"skills/{name}/agents/openai.yaml")
             metadata = read(f"skills/{name}/metadata.json")

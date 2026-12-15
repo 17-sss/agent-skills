@@ -55,7 +55,8 @@
       "source": "./",
       "skills": [
         "./skills/handoff-memory",
-        "./skills/project-chronicle"
+        "./skills/project-chronicle",
+        "./skills/project-docs"
       ]
     }
   ]

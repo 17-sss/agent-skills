@@ -82,6 +82,7 @@ class NativeWorkflowCheckerTest(unittest.TestCase):
             {
                 *checker.NATIVE_WORKFLOW_SKILL_NAMES,
                 "minimal",
+                "project-docs",
             },
         )
         self.assertEqual(
@@ -98,6 +99,7 @@ class NativeWorkflowCheckerTest(unittest.TestCase):
                 "milestone-runner",
                 "minimal",
                 "project-chronicle",
+                "project-docs",
                 "review-gate",
                 "reviewed-plan",
                 "spec-interview",
@@ -115,6 +117,7 @@ class NativeWorkflowCheckerTest(unittest.TestCase):
                 "visual-match",
                 "handoff-memory",
                 "project-chronicle",
+                "project-docs",
                 "github-pr-review",
                 "github-pr-publish",
                 "commit-helper",

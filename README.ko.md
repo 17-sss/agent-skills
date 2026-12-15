@@ -23,7 +23,7 @@ npx skills add https://github.com/17-sss/agent-skills
 - `Execution`: 승인된 구현을 증거 중심으로 검증하고 역량 기반 독립 review를 적용하는 실행
 - `Design`: UI 구현·개선과 기준 화면 재현
 - `Git Workflow`: 커밋, PR 생성과 PR 리뷰
-- `Project Memory`: 현재 작업 인수인계와 장기 프로젝트 이력
+- `Project Memory`: 프로젝트 문서, 현재 작업 인수인계와 장기 프로젝트 이력
 - `Experimental`: 아직 검증 중인 실험적 스킬로, 현재는 `audio-asset-generator`와 `godot-dev-loop`가 해당하며 동작과 인터페이스가 바뀔 수 있음
 
 `Codex`를 제외한 그룹은 Codex를 포함한 여러 호환 에이전트에서 사용할 수 있는 공통 스킬입니다. `Experimental`은 성숙도 표시이며 특정 에이전트 의존성을 뜻하지 않습니다.
@@ -66,6 +66,7 @@ npx skills add https://github.com/17-sss/agent-skills --skill design-loop
 | Design | 공통 | [`visual-match`](skills/visual-match/SKILL.md) | 승인된 이미지나 URL과 구현 화면을 엄격히 맞출 때 |
 | Project Memory | 공통 | [`handoff-memory`](skills/handoff-memory/SKILL.md) | 저장소나 워크스페이스의 HANDOFF를 만들고 이어갈 때 |
 | Project Memory | 공통 | [`project-chronicle`](skills/project-chronicle/SKILL.md) | 저장소 근거에서 장기 프로젝트 역사를 복원하고 계속 기록할 때 |
+| Project Memory | 공통 | [`project-docs`](skills/project-docs/SKILL.md) | README와 프로젝트 가이드의 작성, 구조 정리, 최신화와 검토가 필요할 때 |
 | Git Workflow | 공통 | [`github-pr-review`](skills/github-pr-review/SKILL.md) | `gh`와 GitHub API로 PR을 검토하고 리뷰를 게시할 때 |
 | Git Workflow | 공통 | [`github-pr-publish`](skills/github-pr-publish/SKILL.md) | 현재 브랜치를 안전하게 push하고 PR로 공개할 때 |
 | Git Workflow | 공통 | [`commit-helper`](skills/commit-helper/SKILL.md) | 저장소 규칙과 staged diff에 맞는 커밋을 만들 때 |
@@ -189,6 +190,19 @@ Git, 저장소 문서, 현재 코드와 필요한 경우의 짧은 사용자 확
 
 ```text
 Use $project-chronicle to reconstruct this repository's history from Git and current docs, group repeated work into explicit periods, and mark any rationale that cannot be verified.
+```
+
+### project-docs
+
+처음 온 독자가 프로젝트를 이해하고 바로 시작할 수 있도록 문서를 구성합니다. 독자와 기존 문서 구조, 요청한 형식에 따라 README에 담을 내용을 정합니다.
+
+- 기본적으로 README에 따라 할 수 있는 예시를 남깁니다. 설명이 길면 상세 가이드로 연결하고, 요청에 따라 짧은 소개로 구성할 수도 있습니다.
+- 변경된 기능과 관련된 예시, 번역, 스크린샷을 갱신하고 링크와 제목 앵커, 이미지 경로를 확인합니다. 파일을 수정하지 않고 검토만 할 수도 있습니다.
+
+사용 예시:
+
+```text
+Use $project-docs to refresh the README for the current release, add the attached screenshot beside the relevant step, and check the translated guides and links.
 ```
 
 ### github-pr-review

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Project Docs"
+  short_description: "Create and maintain useful READMEs and project guides"
+  default_prompt: "Use $project-docs to adapt this README and its guides to the project, make the first task easy to follow, and verify affected links and images."

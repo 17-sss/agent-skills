@@ -1,0 +1,12 @@
+{
+  "name": "project-docs",
+  "version": "0.1.0",
+  "organization": "17-sss",
+  "date": "December 2026",
+  "abstract": "Cross-agent workflow for creating, organizing, updating and auditing project documentation. Adapts the root README and supporting guides to the audience and requested format, maintains translations and screenshots, and checks local Markdown links, images and anchors offline.",
+  "references": [
+    "https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes",
+    "https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax",
+    "https://www.w3.org/WAI/tutorials/images/decision-tree/"
+  ]
+}

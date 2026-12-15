@@ -23,7 +23,7 @@ The selection screen separates Codex-dependent workflows from shared skills grou
 - `Execution`: approved implementation with evidence-led verification and capability-gated independent review
 - `Design`: interface implementation, refinement, and reference matching
 - `Git Workflow`: commits, pull request publication, and PR review
-- `Project Memory`: current handoffs and long-term project history
+- `Project Memory`: project documentation, current handoffs and long-term project history
 - `Experimental`: skills still being validated, currently `audio-asset-generator` and `godot-dev-loop`; behavior and interfaces may change
 
 All groups except `Codex` contain shared skills that work with Codex and other compatible agents. `Experimental` describes maturity, not an agent requirement.
@@ -66,6 +66,7 @@ Start a new agent task after installation so the refreshed skill discovery resul
 | Design | Shared | [`visual-match`](skills/visual-match/SKILL.md) | Matching an implementation to an approved image or URL |
 | Project Memory | Shared | [`handoff-memory`](skills/handoff-memory/SKILL.md) | Creating or resuming a repository or workspace HANDOFF |
 | Project Memory | Shared | [`project-chronicle`](skills/project-chronicle/SKILL.md) | Reconstructing and maintaining durable project history from repository evidence |
+| Project Memory | Shared | [`project-docs`](skills/project-docs/SKILL.md) | Creating, organizing, updating and auditing READMEs and project guides |
 | Git Workflow | Shared | [`github-pr-review`](skills/github-pr-review/SKILL.md) | Reviewing a PR with `gh` and GitHub APIs and optionally posting the review |
 | Git Workflow | Shared | [`github-pr-publish`](skills/github-pr-publish/SKILL.md) | Safely pushing the current branch and publishing a pull request |
 | Git Workflow | Shared | [`commit-helper`](skills/commit-helper/SKILL.md) | Creating a commit that matches repository rules and staged changes |
@@ -189,6 +190,19 @@ Usage example:
 
 ```text
 Use $project-chronicle to reconstruct this repository's history from Git and current docs, group repeated work into explicit periods, and mark any rationale that cannot be verified.
+```
+
+### project-docs
+
+Help a new reader understand the project and get started. Choose how much belongs in the README based on the reader, the existing docs and the requested format.
+
+- Keep a working example in the README by default. Link to longer guides or use a short overview when requested.
+- Update affected examples, translations and screenshots in place. Check local links, anchors and image paths, or audit without editing.
+
+Usage example:
+
+```text
+Use $project-docs to refresh the README for the current release, add the attached screenshot beside the relevant step, and check the translated guides and links.
 ```
 
 ### github-pr-review

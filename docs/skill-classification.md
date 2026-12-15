@@ -1,6 +1,6 @@
 # Skill classification and installation
 
-Runtime reviewed: 2026-09-18. Display groups updated: 2026-09-18.
+Runtime reviewed: 2026-09-18. Display groups updated: 2026-12-15.
 
 Classify a skill by the minimum runtime surface required to satisfy its own completion contract. Origin, inspiration, OpenAI UI metadata, and optional acceleration do not make a skill Codex-only.
 
@@ -25,6 +25,7 @@ Keep runtime compatibility separate from display grouping. Codex-dependent workf
 | Design | Cross-agent | `visual-match` | Uses equivalent screenshots, browser automation, image evidence, and a package-local standard-library scorer |
 | Project Memory | Cross-agent | `handoff-memory` | Uses Git-trackable documents and filesystem operations |
 | Project Memory | Cross-agent | `project-chronicle` | Uses Git, repository documents, filesystem operations, and package-local standard-library evidence and validation helpers |
+| Project Memory | Cross-agent | `project-docs` | Uses repository files, project examples and an optional Python standard-library link checker. Visual review uses available image or preview tools. |
 | Git Workflow | Cross-agent | `github-pr-review` | Uses `gh`, local Git, tests, and GitHub REST or GraphQL APIs |
 | Git Workflow | Cross-agent | `github-pr-publish` | Uses `gh`, local Git, and GitHub REST APIs |
 | Git Workflow | Cross-agent | `commit-helper` | Uses local Git and package-local Python helpers |

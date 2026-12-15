@@ -445,6 +445,16 @@ class VisualMatchScoreTest(unittest.TestCase):
             with self.subTest(progress=invalid), self.assertRaises(scorer.ScoreInputError):
                 scorer.calculate_report(sample(3), previous_report=dict(second, progress=invalid))
 
+    def test_equivalent_reference_paths_stay_valid_across_iterations(self):
+        first = scorer.calculate_report(payload(1, target("desktop", components=component_scores())))
+        second_target = target("desktop", components=component_scores(), candidate_iteration=2)
+        second_target["reference_path"] = str(Path(second_target["reference_path"]).absolute())
+        second = scorer.calculate_report(payload(2, second_target), previous_report=first)
+        third_target = target("desktop", components=component_scores(), candidate_iteration=3)
+        third_target["reference_path"] = "reference/./desktop.png"
+        third = scorer.calculate_report(payload(3, third_target), previous_report=second)
+        self.assertEqual(third["progress"]["score_delta"], 0)
+
     def test_target_removal_reference_drift_and_recycled_paths_are_rejected(self):
         def pair(iteration):
             return [

@@ -409,8 +409,8 @@ def calculate_progress(
     if set(previous_by_id) != set(current_by_id):
         raise ScoreInputError("target ids must remain stable across iterations")
     for target_id, current_target in current_by_id.items():
-        previous_target = previous_by_id[target_id]
-        if previous_target.get("reference_path") != current_target["reference_path"]:
+        previous_reference = previous_by_id[target_id]["reference_path"]
+        if artifact_key(previous_reference) != artifact_key(current_target["reference_path"]):
             raise ScoreInputError(
                 f"target {target_id!r} reference path changed across iterations"
             )

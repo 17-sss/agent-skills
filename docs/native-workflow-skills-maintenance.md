@@ -168,7 +168,7 @@ Do not call the packages release-ready from the automated command alone. Run the
 ### completion-loop
 
 - Enter only for approved implementation or clearly authorized small fixes. Reuse the approved plan and keep plan-only, research, brainstorming, and usage requests in their requested phase.
-- Verify goal-tool rules before changing completion or blocked behavior.
+- Keep bounded Low-risk execution self-contained in the entrypoint. Route higher risk, shared or uncertain impact and expensive checks to the verification contract. Verify goal-tool rules before changing completion or blocked behavior.
 - Preserve the frozen objective, scope, non-goals, deployment target, acceptance criteria, evidence, risk tier, and authorized-system contract.
 - Preserve the requirement-to-artifact-to-evidence audit and task-local evidence ledger invalidation rules.
 - Keep reviewer input free from the leader's verdict or suspected answer.

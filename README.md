@@ -93,7 +93,7 @@ the other callers of this cache.
 List open checks. Do not commit.
 ```
 
-In Codex, you can also request goal tracking explicitly.
+Goal tracking is optional. On supported Codex models, `/goal` starts Persistent mode. Other hosts may expose a separate Goal.
 
 > `/goal Implement the approved plan within its scope and completion criteria. Use $completion-loop.`
 

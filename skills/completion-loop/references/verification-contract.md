@@ -1,23 +1,6 @@
 # Completion Loop Verification Contract
 
-Use this contract to preserve completion quality without turning review observations into an unbounded project.
-
-## Frozen completion contract
-
-Record this task-local block before implementation. Reference relevant sections of an approved plan instead of copying or redesigning it. A clearly authorized small fix may use a few lines covering the same fields; absent deployment or external authority is `none`, not a new work item.
-
-| Field | Required content |
-| --- | --- |
-| Objective | One testable outcome |
-| In scope | Behaviors, components, and files that may change |
-| Non-goals | Explicit exclusions and tempting adjacent work |
-| Deployment target | The environment that must actually run this result |
-| Acceptance criteria | Observable pass conditions |
-| Required evidence | Commands or observations that prove those conditions |
-| Risk tier | `Low`, `Medium`, or `High`, with rationale |
-| Authorized repositories and external systems | Exact writable scope; use `none` when no external mutation is authorized |
-
-Freeze the block when implementation begins. A later discovery may invalidate an assumption, but it does not silently become a requirement. Revise the contract only after the user approves a material expansion.
+Use this reference for higher-risk execution, evidence dependencies, costly runs and scope decisions. Start with the frozen contract and risk tiers in [the entrypoint](../SKILL.md). Add details to the same task-local record only where the check or decision needs them.
 
 ## Finding classification
 
@@ -38,7 +21,7 @@ A local-only goal treats a Kubernetes-readiness finding as deferred. An `EC2 + D
 
 ## Material expansion checkpoint
 
-Pause implementation and request approval to revise the frozen contract when:
+Check the scope when any of the following occurs. Pause only work requiring a material change to the approved contract.
 
 1. two consecutive review passes introduce a new blocker category;
 2. a new repository or cloud resource is needed;
@@ -47,7 +30,7 @@ Pause implementation and request approval to revise the frozen contract when:
 5. expected effort or change volume grows materially; or
 6. a migration, API, or queue contract needs redesign.
 
-Show the current contract, proposed delta, evidence, impact, and smallest in-scope alternative. Waiting for that decision is not permission to implement the expansion and is not, by itself, a native blocked-state verdict.
+If scope must expand, show the current contract, proposed delta, evidence, impact and smallest in-scope alternative. Request approval for the delta. Waiting for that decision is not permission to implement the expansion and is not, by itself, a native blocked-state verdict.
 
 ## Evidence matrix and ledger
 
@@ -87,23 +70,9 @@ Distinguish product defects from test/fixture errors and execution-environment e
 
 Preserve necessary original logs and captures at task-local artifact paths and keep decisive excerpts in the ledger. Read additional sections when needed for diagnosis or independent review; do not repeatedly send the same large logs or images to the model. Poll running work at bounded, useful checkpoints or use completion notifications instead of repeatedly rechecking unchanged progress.
 
-## Risk-tiered verification
+## When to escalate
 
-Choose the lowest tier that honestly covers the frozen change:
-
-| Tier | Required verification |
-| --- | --- |
-| Low | Targeted tests, applicable typecheck or lint, and self-review of the diff |
-| Medium | Targeted tests, relevant integration tests, final build, and one focused independent review |
-| High | Full contract tests, real E2E, security/authorization/data-integrity checks, and independent correctness plus architecture review |
-
-Apply checks to the actual changed inputs. For a documentation-only change, use existing documentation/contract validation and diff review; do not invent a browser matrix, runtime build, or low-value test. Documentation that changes executable instructions, public contracts, or generated build inputs may require broader verification. Reuse existing runners and meaningful tests before adding infrastructure.
-
-Escalate the tier when evidence shows the original choice was wrong; record the reason. Do not apply the High tier to every task. If the user explicitly invokes another review workflow, its stricter verification contract takes precedence.
-
-## Independent review
-
-For Medium or High risk, or an explicitly required independent review, read [independent-review.md](independent-review.md) before constructing the review packet or assigning a reviewer. Low-risk self-review does not require that reference.
+Treat documentation that changes executable instructions, public contracts or generated build inputs according to its actual consumers. Record why a tier changed. Medium work needs a focused independent review. High risk requires independent correctness plus architecture review. Apply [independent-review.md](independent-review.md) whenever independence is required. Preserve stricter user-requested verification.
 
 ## Dirty worktree discipline
 

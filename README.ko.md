@@ -93,7 +93,7 @@ $completion-loop
 남은 검증을 알려주고 커밋은 하지 마.
 ```
 
-Codex에서 목표 추적까지 요청할 때는 아래처럼 호출할 수 있습니다.
+목표 추적 도구가 없어도 쓸 수 있습니다. 지원하는 Codex 모델에서 `/goal`을 입력하면 Persistent 모드가 켜집니다. 별도 Goal을 제공하는 환경도 있습니다.
 
 > `/goal Implement the approved plan within its scope and completion criteria. Use $completion-loop.`
 

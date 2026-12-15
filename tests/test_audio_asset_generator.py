@@ -257,7 +257,6 @@ class AudioAssetGeneratorTest(unittest.TestCase):
         prompts = (SKILL_ROOT / "references" / "prompt-specifications.md").read_text(
             encoding="utf-8"
         )
-        interface = (SKILL_ROOT / "agents" / "openai.yaml").read_text(encoding="utf-8")
 
         self.assertIn("Treat voice, music, and sound effects as separate capabilities", skill)
         self.assertIn("Treat unknown pricing or credit use as potentially billable", skill)
@@ -273,7 +272,6 @@ class AudioAssetGeneratorTest(unittest.TestCase):
         self.assertIn("ai_disclosure:", routing)
         self.assertIn("Assume browsers may block audible autoplay", delivery)
         self.assertIn("do not claim a seamless loop from waveform metadata alone", delivery)
-        self.assertIn("allow_implicit_invocation: false", interface)
 
 
 if __name__ == "__main__":

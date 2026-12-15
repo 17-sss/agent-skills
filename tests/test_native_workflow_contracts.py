@@ -557,6 +557,10 @@ class NativeWorkflowContractTest(unittest.TestCase):
         self.assertEqual(json.loads(read("skills/handoff-memory/metadata.json"))["references"], [])
         self.assertEqual(json.loads(read("skills/project-chronicle/metadata.json"))["references"], [])
 
+    def test_audio_asset_generator_requires_explicit_invocation_in_codex(self):
+        interface = read("skills/audio-asset-generator/agents/openai.yaml")
+        self.assertIn("allow_implicit_invocation: false", interface)
+
     def test_agent_adapter_examples_follow_current_capability_boundaries(self):
         handoff_skill = read("skills/handoff-memory/SKILL.md")
         handoff_readme = read("skills/handoff-memory/README.md")

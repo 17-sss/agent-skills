@@ -38,7 +38,7 @@ The initial review used the [2026-07-20 baseline](https://github.com/Yeachan-Heo
 
 | Local skill | Upstream file under `skills/` | Decision after comparing the sources |
 | --- | --- | --- |
-| `spec-interview` | `deep-interview/SKILL.md` | Keep the read-only interview and optional suggestions. Upstream adds configurable checks and persistent interview state. |
+| `spec-interview` | `deep-interview/SKILL.md` | Keep the read-only interview, neutral choices on conflicting evidence and optional suggestions. Upstream adds configurable checks and persistent interview state. |
 | `reviewed-plan` | `ralplan/SKILL.md` | Keep sequential review of the same plan revision. Upstream's routing and extra reviewers require its own runtime. |
 | `completion-loop` | `ralph/SKILL.md` | The upstream file is now a migration notice pointing to the goals workflow. Its hash tracks the notice. Local approved execution still works independently with optional goal tracking. |
 | `milestone-runner` | `ultragoal/SKILL.md` | Keep ordered checkpoints, evidence-preserving splits and pending-only reordering. Bind completion to Persistent mode or a separate Goal. Team commands remain outside this package. |
@@ -141,7 +141,7 @@ Do not call the packages release-ready from the automated command alone. Run the
 ### spec-interview
 
 - Still inspect repository facts before asking the user.
-- Still ask one high-leverage question per round.
+- Still ask one high-leverage question per round. Surface contradictory evidence without a recommendation unless a stated priority resolves the choice.
 - Prefer native structured-choice input for bounded decisions, with 2 or 3 mutually exclusive, impact-labeled options and an `Other/custom` escape hatch.
 - When structured input is unavailable, preserve the same decision as a numbered plain-text list; keep incomplete or genuinely open-ended decisions free-form.
 - Keep non-goals, decision boundaries, and testable completion criteria as mandatory readiness gates.

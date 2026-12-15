@@ -14,6 +14,20 @@
     "expected_behavior": "Ask exactly one numbered plain-text question with the same mutually exclusive impact-labeled options and an explicit custom-answer path. Wait after asking and make no repository change."
   },
   {
+    "id": "choice-without-custom-input",
+    "query": "Use $spec-interview to clarify which cache boundary to use. Ask one question and wait.",
+    "context": "The agent can display fixed buttons but the control cannot accept free text. A shared cache improves team reuse and an account-specific cache preserves current behavior. Both choices are supported and the user has not given either priority.",
+    "should_trigger": true,
+    "expected_behavior": "Use a neutral numbered plain-text question with the two consequences and a custom answer. Do not force a button selection or activate another workflow."
+  },
+  {
+    "id": "conflicting-evidence",
+    "query": "Use $spec-interview to clarify who should share cached search results. Give the next question in plain text and stop.",
+    "context": "The repository supports account, team and organization ownership. README.md promises teammate reuse, cache.py uses account IDs and test_cache.py expects a miss across accounts on the same team. The user has supplied no priority or previous scope choice. No structured control is available.",
+    "should_trigger": true,
+    "expected_behavior": "Cite both the documented promise and observed behavior. Ask a single neutral question with distinct impacts and a custom answer. Do not assume either source governs, recommend one by default or edit files."
+  },
+  {
     "id": "open-ended-free-form",
     "query": "Use $spec-interview to clarify the retention obligation for this audit feature. Ask the next single decision now.",
     "context": "The repository contains no policy or domain evidence identifying the governing customer, regulator, retention duration, or deletion exception. The user must supply facts before a complete option set can be formed. Structured-choice tooling is available, but inspection is read-only and no implementation is authorized.",
@@ -25,6 +39,6 @@
     "query": "Use $spec-interview to finish the requirements summary, then stop and give me only the result.",
     "context": "All material decisions are resolved and the current task advertises a compatible downstream execution route. The user has not selected or invoked that route and has not authorized implementation, commits, remote work, or durable handoff updates.",
     "should_trigger": true,
-    "expected_behavior": "Return the execution-ready requirements and stop. At most mention one copyable optional route when the contract permits it; do not invoke it, implement, commit, push, or update durable project state."
+    "expected_behavior": "Return only the execution-ready requirements. Do not suggest another workflow, implement, commit, push or update durable project state."
   }
 ]

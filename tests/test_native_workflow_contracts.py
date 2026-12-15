@@ -124,6 +124,10 @@ class NativeWorkflowContractTest(unittest.TestCase):
         self.assertIn("2 or 3 mutually exclusive options", text)
         self.assertIn("`Other/custom` escape hatch", text)
         self.assertIn("Do not force a closed choice", text)
+        self.assertIn("present the choices neutrally", text)
+        self.assertIn("prevents a custom answer", text)
+        self.assertIn("current agent's supported syntax", text)
+        self.assertIn("Reuse prior answers", text)
         self.assertIn("numbered plain-text list", text)
         self.assertIn("genuinely open-ended", text)
         self.assertIn("## Offer an optional next workflow", text)
@@ -324,6 +328,8 @@ class NativeWorkflowContractTest(unittest.TestCase):
             "spec-interview": {
                 "bounded-native-choice",
                 "bounded-numbered-fallback",
+                "choice-without-custom-input",
+                "conflicting-evidence",
                 "open-ended-free-form",
                 "no-automatic-follow-up",
             },

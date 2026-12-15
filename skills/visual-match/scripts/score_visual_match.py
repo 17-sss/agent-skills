@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 from decimal import Decimal, ROUND_HALF_UP
 import json
+import os
 from pathlib import Path
 import sys
 from typing import Any
@@ -79,10 +80,10 @@ def validate_differences(target: dict[str, Any], target_id: str) -> list[dict[st
         seen_ids.add(difference_id)
 
         priority = item["priority"]
-        if priority not in PRIORITIES:
+        if not isinstance(priority, str) or priority not in PRIORITIES:
             raise ScoreInputError(f"{field}.priority must be blocking, major, or minor")
         category = item["category"]
-        if category not in COMPONENT_WEIGHTS:
+        if not isinstance(category, str) or category not in COMPONENT_WEIGHTS:
             raise ScoreInputError(
                 f"{field}.category must be one of {sorted(COMPONENT_WEIGHTS)}"
             )
@@ -169,7 +170,9 @@ def validate_component_scores(
             )
         return None
 
-    if not isinstance(raw, dict) or set(raw) != set(COMPONENT_WEIGHTS):
+    if not isinstance(raw, dict):
+        raise ScoreInputError(f"target {target_id!r} component scores must be an object")
+    if set(raw) != set(COMPONENT_WEIGHTS):
         missing = sorted(set(COMPONENT_WEIGHTS) - set(raw or {}))
         extra = sorted(set(raw or {}) - set(COMPONENT_WEIGHTS))
         raise ScoreInputError(
@@ -228,6 +231,11 @@ def validate_component_scores(
     return scores
 
 
+def artifact_key(path: str) -> str:
+    # Interpret relative paths from the artifact root without opening images.
+    return os.path.normcase(os.path.abspath(path))
+
+
 def calculate_target(target: Any) -> dict[str, Any]:
     if not isinstance(target, dict):
         raise ScoreInputError("each target must be an object")
@@ -257,7 +265,7 @@ def calculate_target(target: Any) -> dict[str, Any]:
     candidate_path = require_non_empty_string(
         target["candidate_path"], f"target {target_id!r} candidate_path"
     )
-    if reference_path == candidate_path:
+    if artifact_key(reference_path) == artifact_key(candidate_path):
         raise ScoreInputError(
             f"target {target_id!r} reference_path and candidate_path must differ"
         )
@@ -285,7 +293,7 @@ def calculate_target(target: Any) -> dict[str, Any]:
         target["reasoning"], f"target {target_id!r} reasoning"
     )
     confidence = target["confidence"]
-    if confidence not in CONFIDENCE_ORDER:
+    if not isinstance(confidence, str) or confidence not in CONFIDENCE_ORDER:
         raise ScoreInputError(
             f"target {target_id!r} confidence must be high, medium, or low"
         )
@@ -323,48 +331,80 @@ def calculate_target(target: Any) -> dict[str, Any]:
     }
 
 
-def material_difference_ids(targets: list[dict[str, Any]]) -> set[str]:
+def material_difference_keys(targets: list[dict[str, Any]]) -> set[tuple[str, str]]:
     return {
-        f"{target['id']}:{difference['id']}"
+        (target["id"], difference["id"])
         for target in targets
         for difference in target.get("differences", [])
         if difference.get("priority") in {"blocking", "major"}
     }
 
 
+def validate_threshold(value: Any) -> int:
+    if type(value) is not int or not 0 <= value <= 100:
+        raise ScoreInputError("threshold must be an integer from 0 to 100")
+    return value
+
+
+def validate_progress(report: dict[str, Any]) -> None:
+    # The prior images are unavailable here. Check only what this report can prove.
+    progress = report.get("progress")
+    if report["iteration"] == 1 and "progress" in report and progress is None:
+        return
+    fields = {"previous_iteration", "score_delta", "repeated_material_difference_ids", "stalled"}
+    if not isinstance(progress, dict) or set(progress) != fields:
+        raise ScoreInputError("previous report has incomplete progress")
+    prior = require_positive_int(progress["previous_iteration"], "progress.previous_iteration")
+    if prior + 1 != report["iteration"]:
+        raise ScoreInputError("previous report has inconsistent progress iteration")
+    delta = progress["score_delta"]
+    if delta is not None and (
+        type(delta) is not int or report["score"] is None or not 0 <= report["score"] - delta <= 100
+    ):
+        raise ScoreInputError("previous report has inconsistent progress score_delta")
+    repeated = progress["repeated_material_difference_ids"]
+    current = {":".join(key) for key in material_difference_keys(report["targets"])}
+    if not isinstance(repeated, list) or any(
+        not isinstance(item, str) or item not in current for item in repeated
+    ):
+        raise ScoreInputError("previous report has invalid repeated difference IDs")
+    stalled = bool(delta is not None and delta <= 0 and repeated)
+    if progress["stalled"] is not stalled:
+        raise ScoreInputError("previous report has inconsistent progress stalled flag")
+
+
+def validate_previous(report: Any, iteration: int) -> int:
+    if not isinstance(report, dict):
+        raise ScoreInputError("previous report must be an object")
+    previous_iteration = require_positive_int(report.get("iteration"), "previous report iteration")
+    if previous_iteration + 1 != iteration:
+        raise ScoreInputError("iterations must be consecutive")
+    threshold = validate_threshold(report.get("threshold"))
+    targets = report.get("targets")
+    if not isinstance(targets, list) or not targets or not all(isinstance(t, dict) for t in targets):
+        raise ScoreInputError("previous report must include every target")
+    # Recompute scores from the supplied evidence before checking its progress fields.
+    evidence = [
+        {key: value for key, value in target.items() if key not in ("score", "component_points")}
+        for target in targets
+    ]
+    checked = aggregate(previous_iteration, evidence, threshold)
+    for key, expected in checked.items():
+        if key not in report or report[key] != expected or type(report[key]) is not type(expected):
+            raise ScoreInputError(f"previous report has inconsistent {key}")
+    validate_progress(report)
+    return threshold
+
+
 def calculate_progress(
-    current_iteration: int,
     current_score: int | None,
     current_targets: list[dict[str, Any]],
-    previous_report: Any,
-) -> dict[str, Any] | None:
-    if previous_report is None:
-        return None
-    if not isinstance(previous_report, dict):
-        raise ScoreInputError("previous report must be an object")
-
-    previous_iteration = require_positive_int(
-        previous_report.get("iteration"), "previous report iteration"
-    )
-    if previous_iteration >= current_iteration:
-        raise ScoreInputError(
-            "current iteration must be greater than the previous report iteration"
-        )
-    previous_score = previous_report.get("score")
-    if previous_score is not None and (
-        isinstance(previous_score, bool)
-        or not isinstance(previous_score, int)
-        or not 0 <= previous_score <= 100
-    ):
-        raise ScoreInputError("previous report score must be null or an integer from 0 to 100")
-    previous_targets = previous_report.get("targets")
-    if not isinstance(previous_targets, list):
-        raise ScoreInputError("previous report targets must be an array")
-    previous_by_id = {
-        target.get("id"): target
-        for target in previous_targets
-        if isinstance(target, dict) and isinstance(target.get("id"), str)
-    }
+    previous_report: dict[str, Any],
+) -> dict[str, Any]:
+    previous_score = previous_report["score"]
+    previous_targets = previous_report["targets"]
+    previous_by_id = {target["id"]: target for target in previous_targets}
+    previous_paths = {artifact_key(target["candidate_path"]) for target in previous_targets}
     current_by_id = {target["id"]: target for target in current_targets}
     if set(previous_by_id) != set(current_by_id):
         raise ScoreInputError("target ids must remain stable across iterations")
@@ -374,22 +414,21 @@ def calculate_progress(
             raise ScoreInputError(
                 f"target {target_id!r} reference path changed across iterations"
             )
-        if previous_target.get("candidate_path") == current_target["candidate_path"]:
+        if artifact_key(current_target["candidate_path"]) in previous_paths:
             raise ScoreInputError(
                 f"target {target_id!r} must use a fresh candidate artifact path"
             )
 
-    repeated_ids = sorted(
-        material_difference_ids(current_targets)
-        & material_difference_ids(previous_targets)
-    )
+    # A colon is valid inside either ID. Join only for display after matching pairs.
+    repeated = material_difference_keys(current_targets) & material_difference_keys(previous_targets)
+    repeated_ids = sorted(":".join(key) for key in repeated)
     score_delta = (
         current_score - previous_score
         if current_score is not None and previous_score is not None
         else None
     )
     return {
-        "previous_iteration": previous_iteration,
+        "previous_iteration": previous_report["iteration"],
         "score_delta": score_delta,
         "repeated_material_difference_ids": repeated_ids,
         "stalled": bool(
@@ -400,7 +439,7 @@ def calculate_progress(
 
 def calculate_report(
     payload: Any,
-    threshold: int,
+    threshold: int | None = None,
     previous_report: Any = None,
 ) -> dict[str, Any]:
     if not isinstance(payload, dict) or set(payload) != {"iteration", "targets"}:
@@ -410,10 +449,33 @@ def calculate_report(
     if not isinstance(targets, list) or not targets:
         raise ScoreInputError("input must contain a non-empty targets array")
 
+    if previous_report is None:
+        if iteration != 1:
+            raise ScoreInputError("iterations after 1 require --previous")
+        effective_threshold = 90 if threshold is None else validate_threshold(threshold)
+    else:
+        effective_threshold = validate_previous(previous_report, iteration)
+        if threshold is not None and validate_threshold(threshold) != effective_threshold:
+            raise ScoreInputError("threshold must remain fixed across iterations")
+
+    report = aggregate(iteration, targets, effective_threshold)
+    report["progress"] = (
+        calculate_progress(report["score"], report["targets"], previous_report)
+        if previous_report is not None else None
+    )
+    return report
+
+
+def aggregate(iteration: int, targets: list[Any], threshold: int) -> dict[str, Any]:
     calculated = [calculate_target(target) for target in targets]
     target_ids = [target["id"] for target in calculated]
     if len(target_ids) != len(set(target_ids)):
         raise ScoreInputError("target ids must be unique")
+
+    candidates = {artifact_key(target["candidate_path"]) for target in calculated}
+    references = {artifact_key(target["reference_path"]) for target in calculated}
+    if len(candidates) != len(calculated) or candidates & references:
+        raise ScoreInputError("each candidate must use a distinct path separate from references")
 
     capture_equivalent = all(target["capture_equivalent"] for target in calculated)
     scores = [target["score"] for target in calculated]
@@ -471,12 +533,6 @@ def calculate_report(
         for target in calculated
         for suggestion in target["suggestions"]
     ]
-    progress = calculate_progress(
-        iteration,
-        overall_score,
-        calculated,
-        previous_report,
-    )
     return {
         "iteration": iteration,
         "threshold": threshold,
@@ -495,7 +551,6 @@ def calculate_report(
         "major_differences": major,
         "minor_differences": minor,
         "confidence": confidence,
-        "progress": progress,
         "targets": calculated,
     }
 
@@ -508,15 +563,14 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--threshold",
         type=int,
-        default=90,
-        help="Accepted visual score threshold from 0 to 100 (default: 90)",
+        help="0 to 100, default 90 on iteration 1. Later iterations inherit it.",
     )
     parser.add_argument(
         "--previous",
         help="Previous validated report used to calculate iteration progress",
     )
     args = parser.parse_args()
-    if not 0 <= args.threshold <= 100:
+    if args.threshold is not None and not 0 <= args.threshold <= 100:
         parser.error("--threshold must be between 0 and 100")
     return args
 
@@ -531,9 +585,11 @@ def main() -> int:
     args = parse_args()
     try:
         payload = read_json(args.input)
-        previous_report = read_json(args.previous) if args.previous else None
+        previous_report = read_json(args.previous) if args.previous is not None else None
+        if args.previous is not None and previous_report is None:
+            raise ScoreInputError("previous report must be an object")
         report = calculate_report(payload, args.threshold, previous_report)
-    except (OSError, json.JSONDecodeError, ScoreInputError) as exc:
+    except (OSError, UnicodeError, json.JSONDecodeError, ScoreInputError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 

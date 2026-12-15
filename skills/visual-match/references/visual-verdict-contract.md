@@ -90,16 +90,19 @@ Rules:
 - Every reported difference lowers its category below 100.
 - Every difference has a linked suggestion. A passing minor difference may remain documented, but its next check must still be explicit.
 - Keep a stable difference ID across iterations until the issue is fixed. Assign a new ID only for a genuinely new mismatch or regression.
-- Keep the approved reference path and target IDs stable. Save each candidate to a new numbered artifact path; never overwrite the previous screenshot.
+- Keep the approved reference path and target IDs stable. Save each candidate to a new numbered artifact path. Run every command from the same artifact root. Absolute and relative spellings of the same path count as one. Independently check for symlinks, file copies and stale captures.
 - Report all currently identifiable material differences in the same pass.
 - Keep observations visual and evidence-based. Put code hypotheses only in `suggestions`.
 
 ## Validated verdict
 
-The scorer returns the measured loop contract:
+This excerpt shows selected fields. Preserve the full scorer output for the next iteration.
 
 ```json
 {
+  "iteration": 1,
+  "threshold": 90,
+  "progress": null,
   "score": 95,
   "verdict": "revise",
   "category_match": true,
@@ -121,9 +124,11 @@ Interpret it as follows:
 
 ## Edit gate
 
-Freeze each validated report before editing. Every next UI edit must cite at least one difference ID from that report. Several cited IDs may be repaired in one coherent batch when they share a root cause or responsive component. Recapture every affected target and produce a new report before another UI edit. Do not reuse approval after candidate code or relevant runtime data changes.
+Freeze each validated report before editing. Every next UI edit must cite at least one difference ID from that report. Several cited IDs may be repaired in one coherent batch when they share a root cause or responsive component. Recapture every target and produce a new report before another UI edit. Do not reuse approval after candidate code or relevant runtime data changes.
 
-Pass the prior `report.json` through `--previous` on later iterations. Treat a non-positive score delta with repeated material difference IDs as stalled evidence. Re-ground after two consecutive stalled repair iterations and stop after three evidence-backed attempts only when no new correction path exists.
+Start at iteration 1 with the agreed `--threshold` (default 90). Supply the full, unedited `report.json` for iteration N through `--previous` at N+1. Omitting the threshold inherits it. A changed threshold, missing predecessor, skipped iteration, changed references, reused paths from the preceding capture or inconsistent score is an input error (exit 2). The scorer recalculates the preceding summary from its targets. The required `progress` field is `null` at iteration 1. Later it must link to the preceding iteration and contain consistent delta, repeated IDs and stall information. Only the immediate predecessor is available, so the scorer cannot reconstruct earlier history, authenticate files or verify that a path contains a new capture. Check those artifacts separately. Start a new series for a newly approved reference or acceptance contract.
+
+Read `verdict` even after exit 0. Repeated differences match both the target ID and difference ID. The colon-separated text in the progress report is a display label. Treat a non-positive score delta with repeated material difference IDs as stalled evidence. Re-ground after two consecutive stalled repair iterations and stop after three evidence-backed attempts only when no new correction path exists.
 
 ## Fresh pass audit
 
@@ -136,4 +141,4 @@ The first validated pass candidate is provisional. Freeze its implementation and
 
 Use a fresh read-only reviewer when native delegation is available and authorized. Otherwise perform a second clean inspection in the current native image surface. This is an independent perspective, not a dependency on another skill.
 
-If the fresh audit finds a blocking or major difference, write a new numbered evidence file with linked suggestions, run the scorer, and resume from that validated report. Complete only when the fresh audit finds no blocking or major difference and the candidate remains unchanged afterward.
+If the fresh audit finds a blocking or major difference, recapture the frozen candidate to fresh paths, write a new numbered evidence file with linked suggestions, run the scorer, and resume from that validated report. Complete only when the fresh audit finds no blocking or major difference and the candidate remains unchanged afterward.

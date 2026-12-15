@@ -127,7 +127,7 @@ Pass only when:
 - every target matches the intended visual category
 - confidence is high and the score helper returns `visual_pass_candidate: true`
 - no blocking difference remains
-- every major difference is fixed, explicitly accepted by the user, or explicitly removed from scope
+- no major difference remains in the accepted scope. If the user changes scope, freeze a new reference contract and rescore the remaining scope from iteration 1
 - functional and code validation passes
 - remaining minor differences are listed rather than hidden
 

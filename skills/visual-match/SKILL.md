@@ -1,132 +1,45 @@
 ---
 name: visual-match
-description: Implement or restyle a runnable interface against an approved image, generated reference, or live-URL baseline through repeated screenshot comparison and verified repair. Use when the user invokes $visual-match, asks for faithful screenshot or URL matching, or makes visual parity part of a completion contract.
+description: Implement or restyle a runnable UI against an approved screenshot, generated image or live URL. Use for strict visual parity with repeated paired-image review and verified repairs across states and viewports.
 ---
 
 # Visual Match
 
-Recommended invocation: `Use $visual-match to match <visual target> under <completion criteria>.`
+Use only with a fixed reference. Run the evidence loop here without requiring another skill. Consult [capability routing](references/capability-routing.md) for live or generated references, tool selection or missing renderers.
 
-Use this workflow for strict reference matching. Use a general interface-design workflow when no fixed visual target exists.
+## Freeze the reference and capture conditions
 
-Read the relevant branch in [capability-routing.md](references/capability-routing.md) for a live URL, generated reference, unresolved capture-tool choice, or missing renderer. Read [visual-verdict-contract.md](references/visual-verdict-contract.md) before the first comparison and [comparison-rubric.md](references/comparison-rubric.md) before judging a render.
+- Use a user-provided image, an approved generated image or an authorized live URL. Obtain explicit approval of a generated reference before implementation, even when generation ends the turn.
+- Record the reference path, viewport, device scale, required interactions, responsive states, exclusions and accepted threshold (default 90). Treat live references as read-only. Do not submit forms, purchase, change settings, permissions or data, or cause external state changes without separate explicit, narrowly scoped authorization. Prefer local or staging fixtures.
+- Inspect repository instructions, reusable components and tokens, assets, render paths and checks. Use existing tokens and component variants for reusable decisions. Keep one-off screenshot details local unless broader evidence supports a global rule.
+- Before editing, prove equivalent rendering and capture are possible for every required viewport and state. Verify that you can inspect both images. For a new UI use a smoke render until the first candidate exists. Match route, scroll, data, locale, theme, authentication, component state, and animation timing. If no renderer exists, [offer a minimal isolated Chromium bootstrap](references/capability-routing.md#no-renderer-available) with network, disk and cache effects. Obtain approval unless already authorized. Remember that the skill invocation alone is not installation approval. Preserve manifests, lockfiles and `node_modules`. Smoke-test an approved bootstrap. If capture remains unavailable, stop before editing with `BLOCKED`.
+- Keep the reference, conditions and numbered captures in one task-scoped temporary or ignored artifact directory. Keep evidence outside the skill and agent configuration. Never commit it unless requested.
 
-## Establish the reference contract
+## Compare before each repair
 
-Accept one of:
+Read the [verdict contract](references/visual-verdict-contract.md) and [rubric](references/comparison-rubric.md) for the first comparison. If there is no runnable candidate, build the smallest one after approval and capture preflight. Then do not make another UI edit until the latest candidate has a valid native visual verdict.
 
-- a user-provided image
-- an image generated for this task and explicitly approved by the user
-- a user-provided live URL captured at a defined state
+1. Capture every required target to a fresh path. Inspect raw reference and candidate pairs at useful detail before reading code or pixel output. The reviewer must remain read-only. Diagnose from outside in. Compare the capture frame, regions, repeated group boundaries, component geometry, typography, surfaces and assets. For geometry drift record a compact table of landmark positions.
+2. Record all visible material differences in the same evidence file. Keep unresolved IDs stable and link each issue to a repair and next check. Check for regressions on later passes.
+3. After raw inspection run the bundled PNG comparator for equivalent supported images. Use bounds and hotspots to locate differences. Record `pixel_similarity_percent`, method and tolerance separately or `null` if unsupported. Never substitute pixel similarity for semantic review.
+4. Score iteration 1 with the agreed threshold. Every later report requires the immediately preceding full report. Keep target IDs and reference paths fixed. A missing or invalid report prohibits the next UI edit.
+5. For `revise`, plan one coherent repair batch tied to reported IDs and a common cause. For `fail`, correct capture conditions, category mismatch or blocking defects first. Recapture every target after edits. Recheck assumptions if the score stalls and the same material difference survives two consecutive repairs. After three evidence-backed attempts with no new safe correction path, report the blocker.
 
-Record:
-
-- the reference path or URL
-- viewport dimensions and device scale when relevant
-- route, data, authentication, and component state
-- visible interactions that must match
-- expected responsive states
-- known exclusions such as backend behavior, personalized data, third-party widgets, or inaccessible states
-
-Treat a live reference as non-mutating by default. Prefer a local or staging fixture. Do not submit forms, make purchases, change settings or permissions, delete data, or trigger any other external state change while capturing or verifying a reference. Authentication or persistence does not authorize production mutations; require separate explicit, narrowly scoped authorization before any state-changing live interaction.
-
-For a generated reference, use an available image-generation capability only when a raster mockup materially clarifies the target. If image generation ends the current turn, obtain explicit approval of the generated image before implementation on the next turn. Do not begin the frontend implementation until approval is present.
-
-## Inspect the repository
-
-Before editing, inspect:
-
-- applicable instructions and design documents
-- framework, routes, and rendering model
-- styling system, tokens, fonts, assets, and component library
-- existing reusable components and states
-- development, screenshot, interaction-test, lint, typecheck, test, and build commands
-
-Preserve established design-system boundaries. Do not introduce a new styling layer when the existing system can represent the target.
-
-## Implement through a visual evidence loop
-
-Maintain the visual target, acceptance criteria, evidence loop, completion audit, and blocker rules directly in the current task. Do not hand the loop to a separate persistence skill; this package must remain independently usable.
-
-Before editing, prove equivalent rendering and capture for every required viewport and state. Match route, scroll, data, locale, theme, authentication, component state, and animation timing where relevant; report any state that cannot be reproduced. If no renderer is available, read the [no-renderer route](references/capability-routing.md#no-renderer-available): offer a minimal isolated Chromium bootstrap with its network, disk, and cache effects. Require explicit user approval unless installation was already authorized; the skill invocation alone is not installation approval. Do not modify the target repository's manifests, lockfiles, or `node_modules`. Require a disposable screenshot smoke check after an approved bootstrap. If capture remains unavailable, stop before editing with `BLOCKED`. Never claim parity from code inspection.
-
-Create one evidence directory per task. Prefer an existing ignored artifact root for work that must survive another turn; otherwise use a task-scoped temporary directory. Keep the approved reference, capture conditions, and numbered iteration directories together. Never store mutable task evidence inside this installed skill or an agent configuration directory, and never add evidence artifacts to version control unless the user asks.
-
-After reference approval, one smallest runnable candidate may be implemented when no candidate exists. From that point forward, do not make another UI edit until the latest candidate has a valid native visual verdict:
-
-1. Capture the current candidate at every accepted viewport and state.
-2. Inspect each reference/candidate pair together through a native image-capable surface at the highest useful detail. Compare rendered evidence before consulting implementation code. Diagnose from outside in: capture frame, major page regions and landmarks, component geometry, typography and wrapping, then surfaces, assets, and local polish.
-3. Record a compact landmark table for each target when geometry differs. Measure visible edges or centers such as the header bottom, main-column sides, sidebar bounds, card tops, navigation bar, and floating controls. Do not infer exact CSS values from pixels; use the table to localize drift and verify direction.
-4. Produce the structured evidence required by the visual verdict contract. The reviewer is read-only and must not edit files.
-5. For equivalent same-size PNG captures supported by the bundled comparator, run the secondary pixel report after direct paired-image inspection. Use its changed bounds, hotspots, and optional heatmap to find residual regions; do not let it override the native verdict.
-6. Run the bundled semantic scorer on the native evidence. From iteration 2 onward, pass the previous report with `--previous`.
-7. Treat the validated report as the edit gate. A missing or invalid report prohibits the next UI edit.
-8. If the verdict is `revise`, convert its blocking and major differences, plus any material minor differences, into the next bounded edit plan. Tie every edit to a reported difference and concrete next check.
-9. Apply one coherent repair batch, then recapture every affected viewport and state before making another UI edit. A batch may resolve several reported difference IDs when they share a root cause or belong to the same responsive component; it must not include unrelated speculative cleanup.
-10. If the verdict is `fail`, first repair capture equivalence or re-ground a category mismatch. Return `BLOCKED` only when the required evidence or correction is genuinely unavailable.
-11. Continue until every target passes or a concrete blocker prevents a safe, testable correction.
-
-A non-pass verdict must report all currently identifiable material differences in one comparison. Later verdicts should verify requested fixes, unresolved differences, and regressions introduced by those fixes rather than introduce unrelated preferences. Preserve a difference ID while the same issue remains unresolved.
-
-If the score fails to improve and the same material difference survives two consecutive repair iterations, stop broad editing and re-check capture conditions, fonts, data, layout assumptions, and the associated code hypothesis. If the same blocker survives three evidence-backed attempts without a new correction path, return `BLOCKED` with the iteration evidence instead of cycling.
-
-Use pixel diff or image overlays only as secondary localization evidence. Anti-aliasing, font rendering, dynamic content, and animation can produce pixel noise; semantic visual review remains authoritative unless the user supplied an exact numeric tolerance.
-
-When the scorer first returns a pass candidate, freeze the candidate and perform one fresh final paired-image audit before completion. Inspect the raw pairs without the prior score, prior reasoning, pixel report, or implementation source. Explicitly check repeated container boundaries and grouping, major landmarks, typography and wrapping, responsive navigation, and visible controls. Prefer a fresh read-only reviewer when native delegation is both available and authorized; otherwise repeat the audit in the current native image surface with the prior verdict set aside. If the audit finds a blocking or major difference, record it in a new numbered evidence file, validate the non-pass report, and resume the repair loop. The skill must not require delegation or another installed skill.
-
-For the first verdict, run:
+Both helpers use the Python standard library. Run from the artifact root and keep separate reports per iteration.
 
 ```bash
-python3 <visual-match-skill-dir>/scripts/score_visual_match.py <evidence.json>
+python3 <skill-dir>/scripts/compare_png.py <reference.png> <candidate.png> \
+  --heatmap <iteration-dir>/heatmap.png --output <iteration-dir>/pixel-report.json
+python3 <skill-dir>/scripts/score_visual_match.py iterations/001/evidence.json \
+  --threshold 90 > iterations/001/report.json
+python3 <skill-dir>/scripts/score_visual_match.py iterations/002/evidence.json \
+  --previous iterations/001/report.json > iterations/002/report.json
 ```
-
-For each later verdict, run:
-
-```bash
-python3 <visual-match-skill-dir>/scripts/score_visual_match.py \
-  <evidence.json> \
-  --previous <previous-report.json>
-```
-
-For equivalent supported PNGs, run after visually inspecting the raw pair:
-
-```bash
-python3 <visual-match-skill-dir>/scripts/compare_png.py \
-  <reference.png> \
-  <candidate.png> \
-  --heatmap <iteration-dir>/pixel-heatmap.png \
-  --output <iteration-dir>/pixel-report.json
-```
-
-Both helpers use only the Python standard library. The semantic scorer aggregates validated native paired-image evidence; it does not inspect pixels. The PNG comparator is secondary localization evidence; its supported formats and transparency limits are in [capability-routing.md](references/capability-routing.md#scoring-capability). Keep the fixed semantic weights and default `90` threshold unless the user set another threshold before the loop.
-
-Record `pixel_similarity_percent` separately when the bundled comparator or another already available deterministic image metric can compare equivalent captures. Report its method, tolerance, and capture conditions. If the capture format is unsupported, report the metric as `null`; do not install a dependency merely to obtain it. Never blend pixel similarity into `visual_similarity_percent` or substitute it for semantic review.
-
-## Encode reusable decisions
-
-Represent the successful match through the repository's existing reusable surfaces where applicable:
-
-- semantic colors and state tokens
-- spacing and layout rules
-- typography scale and weights
-- radius, border, shadow, and elevation tokens
-- reusable component variants and interaction states
-- responsive behavior
-
-Avoid turning one screenshot into global design rules without evidence that the rules generalize.
 
 ## Verify completion
 
-Before completing the visual goal:
+Freeze the first pass candidate for a fresh final paired-image audit. Inspect raw images without prior scores, reasoning, pixel output or code. Check repeated grouping, landmarks, typography, responsive navigation and controls. Use an authorized fresh read-only reviewer when available, otherwise repeat in the current image surface. A missed material difference requires fresh captures, a new numbered non-pass report and another repair cycle.
 
-- capture fresh evidence for every required viewport and state
-- complete the fresh final paired-image audit after the first validated pass candidate
-- include every final native visual verdict, the validated aggregate report, and the lowest overall `score` / `visual_similarity_percent`
-- require equivalent captures, `score >= 90` (or a threshold accepted before implementation), category match, high confidence, and zero blocking or major differences
-- verify the primary visible interaction path
-- confirm no blocking overflow, clipping, overlap, unreadable text, or broken focus behavior remains
-- run applicable targeted tests, typecheck, lint, build, and runtime checks
-- review the final diff
-- list remaining visual differences and why they are accepted, blocked, or out of scope
+Require equivalent captures, category match, high confidence, minimum target `score >= 90` (or the user-agreed threshold), zero blocking or major issues, successful interaction and focus checks, and no critical overflow, clipping or overlap. Run applicable tests, typecheck, lint and build. Review the final diff. Revalidate after changes.
 
-The score helper returns only a visual pass candidate. Functional validation and the completion audit remain mandatory. An ineligible comparison yields a `fail` visual verdict and must not be presented as a fidelity score. An unresolved blocking or major difference yields `BLOCKED` or `INCOMPLETE`, not success. Do not claim visual parity from code inspection, a self-authored score without paired-image review, pixel similarity, or passing static checks alone.
+Report each final paired-image verdict, evidence paths, aggregate report and lowest `visual_similarity_percent`. Include functional checks and explain any accepted differences or exclusions. Ineligible comparisons have no fidelity score. An unresolved blocking or major difference leaves the task `BLOCKED` or `INCOMPLETE`. The scorer alone cannot prove parity.

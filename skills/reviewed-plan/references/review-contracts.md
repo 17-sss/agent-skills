@@ -9,11 +9,13 @@ Provide each role with:
 - the exact user request, constraints, and non-goals
 - applicable repository instructions
 - concrete file, symbol, and test evidence
-- the current plan revision
-- prior verdicts that the role must evaluate or verify
+- a task-local revision ID for the exact requirements, constraints, draft, step order and acceptance checks. Reuse a frozen copy in memory or a digest of the same inputs. No project file is required
+- prior verdicts and findings relevant to that role, including Architect acceptance for the Critic
 - proof of a tool-enforced Codex `read-only` sandbox, not only a prose contract
 
 Do not ask a role to edit files, run formatters or generators, install dependencies, or begin implementation.
+
+Check each independent verdict against the revision ID in its request. Use the reviewer's reported ID or an unambiguous record linking the response to that frozen input. A mismatched or untraceable verdict leaves the plan `NOT APPROVED`. Keep non-blocking preferences separate from required revisions.
 
 ## Planner
 
@@ -65,16 +67,16 @@ Return exactly one verdict:
 - `ITERATE` — concrete revisions can make it ready
 - `REJECT` — a missing decision, evidence gap, or unacceptable risk prevents approval
 
-Attach every non-approval finding to a required revision or user decision.
+Attach each finding to a concrete revision, missing evidence or user decision. State which changes can be made now. If any blocker requires unavailable input, report it and stop. Do not route an unchanged draft into another review.
 
 ## Workspace integrity
 
 Native subagents inherit the parent permission mode. Before either independent gate, confirm that the child effective sandbox is read-only or use a separate native Codex execution explicitly configured read-only. If this cannot be enforced, the gate is unavailable and the plan is `NOT APPROVED`. Do not treat a custom-agent default as sufficient when a live parent permission override can supersede it.
 
-Before each delegated review, capture a deterministic content fingerprint over:
+Capture one deterministic content fingerprint at the start. Compare against that baseline before and after each gate and before the final response. Include all of the following.
 
 - the current `HEAD` identifier
 - exact staged and unstaged diff bytes, including binary changes
 - a canonical serialization of each untracked path's normalized relative path, file type, executable mode bits, symlink target when applicable, and complete content or content hash
 
-Capture `git status --short` as human-readable context, but do not use status text as the mutation detector: editing an already-modified or already-untracked file may leave it unchanged. Recompute the content fingerprint after each delegated review and before the final response. If it differs, stop the review sequence with `NOT APPROVED`, report the changed paths, discard the affected verdict, and preserve the user's worktree without reverting it.
+Keep per-path evidence local so you can identify drift. `git status --short` alone misses edits to already-modified or untracked files. If the fingerprint differs or cannot be verified, stop with `NOT APPROVED`, report known changed paths or the coverage gap, discard the affected verdict and preserve the worktree.

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
-SCRIPT="$ROOT/skills/github-pr-publish/scripts/create_pr.sh"
-COLLECT_SCRIPT="$ROOT/skills/github-pr-publish/scripts/collect_publish_context.sh"
-FAKE_BIN="$ROOT/skills/github-pr-publish/tests/fake-bin"
+SKILL_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+SCRIPT="$SKILL_DIR/scripts/create_pr.sh"
+COLLECT_SCRIPT="$SKILL_DIR/scripts/collect_publish_context.sh"
+FAKE_BIN="$SKILL_DIR/tests/fake-bin"
 TMPDIR=${TMPDIR:-/tmp}
 TEST_TMP=$(mktemp -d "$TMPDIR/github-pr-publish-tests.XXXXXX")
 trap 'rm -rf "$TEST_TMP"' EXIT
@@ -64,8 +64,108 @@ run_ok "$out" --repo OWNER/REPO --base main --head OWNER:feature-branch --title 
 assert_contains "$out" 'preview: no remote mutation performed'
 assert_contains "$out" '--head feature-branch'
 assert_not_contains "$FAKE_GH_LOG" 'pr create'
+assert_not_contains "$out" '--attach'
 assert_not_contains "$FAKE_GIT_LOG" 'push'
 pass 'preview performs no mutation and renders explicit head'
+
+media_dir="$TEST_TMP/mobile checkout"
+mkdir "$media_dir"
+before="$media_dir/before.png"
+after="$media_dir/after.png"
+printf 'fake before\n' >"$before"
+printf 'fake after\n' >"$after"
+comparison="$media_dir/pr.md"
+cat >"$comparison" <<'EOF'
+| AS-IS | TO-BE |
+| --- | --- |
+| ![Clipped button](before.png) | ![Visible button](after.png) |
+EOF
+visual_pr=(--repo OWNER/REPO --base main --head OWNER:feature-branch --title Checkout --body-file "$comparison")
+media_args=(--attach "$before" --attach "$after")
+printf -v expected_media '%q %q %q %q' "${media_args[@]}"
+
+reset_logs
+out="$TEST_TMP/visual-preview.out"
+run_ok "$out" "${visual_pr[@]}" "${media_args[@]}" --push --remote origin --yes --preview
+assert_contains "$out" "$expected_media"
+assert_contains "$out" 'preview: no remote mutation performed'
+assert_not_contains "$FAKE_GH_LOG" 'gh pr create'
+assert_not_contains "$FAKE_GH_LOG" '--attach'
+assert_not_contains "$FAKE_GIT_LOG" 'push'
+pass 'comparison preview shows ordered files without uploading or pushing'
+
+reset_logs
+out="$TEST_TMP/visual-create.out"
+run_ok "$out" "${visual_pr[@]}" "${media_args[@]}" --yes
+assert_contains "$FAKE_GH_LOG" "gh pr create --repo OWNER/REPO --base main --head feature-branch --title Checkout --body-file $(printf '%q' "$comparison") $expected_media"
+assert_contains "$FAKE_GH_LOG" 'gh pr view'
+assert_not_contains "$FAKE_GIT_LOG" 'push'
+pass 'explicit creation passes each local file as a separate CLI argument in order'
+
+assert_blocked_attachment() {
+  local error=$1 output="$TEST_TMP/blocked-attachment.out"
+  shift
+  reset_logs
+  run_fail "$output" --repo OWNER/REPO --base main --title Checkout --push --remote origin --yes "$@"
+  assert_contains "$output.err" "$error"
+  assert_not_contains "$FAKE_GIT_LOG" 'push'
+  assert_not_contains "$FAKE_GH_LOG" 'gh pr create'
+  assert_not_contains "$FAKE_GH_LOG" '--method POST'
+}
+
+ln -s "$before" "$media_dir/link.png"
+: >"$media_dir/empty.png"
+for invalid in missing.png link.png empty.png; do
+  assert_blocked_attachment 'regular file' --body-file "$comparison" --attach "$before" --attach "$media_dir/$invalid"
+done
+assert_blocked_attachment 'duplicate attachment' --body-file "$comparison" --attach "$before" --attach "$media_dir/./before.png"
+assert_blocked_attachment 'without #' --body-file "$comparison" --attach "$before#misleading.png"
+assert_blocked_attachment 'image or video extension' --body-file "$comparison" --attach "$comparison"
+pass 'missing, linked, empty, duplicate, ambiguous and non-media files stop before any push'
+
+assert_blocked_attachment 'requires --body' --fill "${media_args[@]}"
+assert_blocked_attachment 'one explicit body' --body-file "$comparison" --body 'second body' "${media_args[@]}"
+for mode in --use-rest --web; do
+  assert_blocked_attachment 'cannot be combined' --body-file "$comparison" "${media_args[@]}" "$mode"
+done
+pass 'attachments require an explicit body and cannot fall through to REST or browser creation'
+
+reset_logs
+out="$TEST_TMP/visual-unsupported.out"
+FAKE_NO_ATTACH=1 run_ok "$out" "${visual_pr[@]}" "${media_args[@]}"
+assert_contains "$out.err" 'does not advertise'
+assert_contains "$out" 'preview: no remote mutation performed'
+FAKE_NO_ATTACH=1 assert_blocked_attachment 'does not advertise' --body-file "$comparison" "${media_args[@]}"
+pass 'an older CLI still previews but blocks execution before a guarded push'
+
+reset_logs
+hosted="$TEST_TMP/hosted.md"
+sed 's|](|](https://example.invalid/|g' "$comparison" >"$hosted"
+payload_copy="$TEST_TMP/hosted.json"
+FAKE_NO_ATTACH=1 FAKE_API_INPUT_COPY="$payload_copy" run_ok "$TEST_TMP/hosted.out" \
+  --repo OWNER/REPO --base main --head OWNER:feature-branch --title Checkout --body-file "$hosted" --use-rest --yes
+assert_not_contains "$FAKE_GH_LOG" 'help pr create'
+assert_not_contains "$FAKE_GH_LOG" '--attach'
+python3 - "$payload_copy" "$hosted" <<'PY'
+import json, sys
+from pathlib import Path
+
+payload, markdown = (Path(name).read_text(encoding="utf-8") for name in sys.argv[1:])
+if json.loads(payload)["body"] != markdown.rstrip("\n"):
+    raise SystemExit("comparison table changed in REST payload")
+PY
+pass 'hosted comparison links pass unchanged through REST without the attachment feature'
+
+reset_logs
+out="$TEST_TMP/partial-upload.out"
+FAKE_PARTIAL_UPLOAD=1 run_fail "$out" "${visual_pr[@]}" "${media_args[@]}" --yes
+assert_contains "$out.err" "$FAKE_PR_URL"
+assert_contains "$out.err" 'before retrying'
+assert_not_contains "$out.err" 'redaction-test-value'
+assert_not_contains "$out" 'Pull request created'
+[[ $(grep -c '^gh pr create ' "$FAKE_GH_LOG") == 1 ]] || fail 'partial upload retried creation'
+assert_not_contains "$FAKE_GH_LOG" '--method POST'
+pass 'partial upload reports the existing PR URL without retrying or exposing credentials'
 
 out="$TEST_TMP/secret-preview.out"
 run_ok "$out" --repo OWNER/REPO --base main --head OWNER:feature-branch --title 'Add feature' --body 'Authorization: Bearer fake-preview-secret'
@@ -286,7 +386,7 @@ exit 17
 EOF
 safe_out="$TEST_TMP/safe.json"
 safe_err="$TEST_TMP/safe.err"
-if bash -c 'source "$1"; capture_command "$2" "$3" bash "$4"' _ "$ROOT/skills/github-pr-publish/scripts/redaction.sh" "$safe_out" "$safe_err" "$TEST_TMP/emit-credentials.sh"; then
+if bash -c 'source "$1"; capture_command "$2" "$3" bash "$4"' _ "$SKILL_DIR/scripts/redaction.sh" "$safe_out" "$safe_err" "$TEST_TMP/emit-credentials.sh"; then
   fail 'capture must preserve command failure'
 else
   [[ $? -eq 17 ]] || fail 'capture changed command failure code'
@@ -303,7 +403,7 @@ pass 'capture redacts mixed headers and preserves JSON and exit status'
 mkdir "$TEST_TMP/fail-bin"
 printf '#!/usr/bin/env bash\nexit 31\n' >"$TEST_TMP/fail-bin/sed"
 chmod +x "$TEST_TMP/fail-bin/sed"
-if PATH="$TEST_TMP/fail-bin:$PATH" bash -c 'source "$1"; capture_command "$2" "$3" bash "$4"' _ "$ROOT/skills/github-pr-publish/scripts/redaction.sh" "$TEST_TMP/failed.out" "$TEST_TMP/failed.err" "$TEST_TMP/emit-credentials.sh" >"$TEST_TMP/failed.log" 2>&1; then
+if PATH="$TEST_TMP/fail-bin:$PATH" bash -c 'source "$1"; capture_command "$2" "$3" bash "$4"' _ "$SKILL_DIR/scripts/redaction.sh" "$TEST_TMP/failed.out" "$TEST_TMP/failed.err" "$TEST_TMP/emit-credentials.sh" >"$TEST_TMP/failed.log" 2>&1; then
   fail 'failed redaction must stop capture'
 fi
 [[ ! -e "$TEST_TMP/failed.out" && ! -e "$TEST_TMP/failed.err" ]] || fail 'failed redaction left output files'

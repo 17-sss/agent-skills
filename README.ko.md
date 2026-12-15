@@ -223,14 +223,15 @@ Use $github-pr-review to review https://github.com/owner/repo/pull/123. Draft th
 
 로컬 브랜치를 점검하고 필요한 push와 GitHub PR 생성을 안전한 순서로 수행합니다.
 
-- 기본값은 preview이며 명시적 승인 없이 push나 PR 생성을 하지 않습니다.
+- 먼저 실행 계획을 보여주고, 승인된 범위에서만 push, 파일 업로드, PR 생성을 진행합니다.
+- 필요한 경우 저장소의 PR 템플릿에 변경 전후 화면을 나란히 배치합니다.
 - private repository, 조직 SSO, 권한 부족과 remote mismatch를 구분해 진단합니다.
 - unsafe fork, force push, detached HEAD와 잘못된 remote를 차단합니다.
 
 사용 예시:
 
 ```text
-Use $github-pr-publish to preflight the current branch and prepare a draft PR. Show the planned push and PR content before publishing anything.
+Use $github-pr-publish to preview a PR for the current branch. Compare the supplied mobile screenshots side by side. Do not push, upload files or create the PR.
 ```
 
 ### commit-helper

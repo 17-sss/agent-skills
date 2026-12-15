@@ -1,6 +1,6 @@
 ---
 name: github-pr-publish
-description: Agent-neutral workflow for safely publishing GitHub pull requests with gh CLI, local git, and constrained GitHub REST fallback. Use when asked to create, open, publish, draft, or preflight a GitHub PR from a local branch; push a branch for PR creation; create a PR in a public or private repo; diagnose PR creation auth, SSO, permission, or not-found failures; or avoid unsafe gh pr create prompting, fork creation, or accidental pushes.
+description: Safely draft, preflight, open or publish a GitHub pull request from a local branch with gh, git and a constrained REST fallback. Use for PR descriptions with optional before-and-after screenshots, guarded branch pushes for PR creation, and troubleshooting private repository access, SSO, permissions, unexpected prompts or forks.
 ---
 
 # GitHub PR Publish
@@ -13,7 +13,8 @@ This workflow supports public and private repositories. Private repositories req
 
 ## Safety Contract
 
-- Default to preview: show intended operations without pushing, creating a PR, opening a browser, or sending a mutating API request.
+- Default to preview. Show intended operations without pushing, creating a PR, uploading files, opening a browser or sending a mutating API request.
+- Upload only media the user has authorized for this repository. A request for a draft, a template field or permission to push alone does not authorize uploads.
 - Never print, persist, or ask the user to paste raw tokens. Prefer `gh auth login` OAuth.
 - Never use GitHub CLI token-display auth flags or save raw auth logs.
 - Identify the authenticated account before actual PR creation.
@@ -58,12 +59,10 @@ For remote forms and an unverified SSH alias without push, read [github-cli-pr-c
 
 ### 3. Draft PR content before creation
 
-Prepare a final title and body before creating the PR. Include:
+Follow the user's language and the target repository's PR template when present. Prepare a final title and body summarizing the change and checks run. Include risks, rollout notes, follow-ups and linked issues where relevant.
 
-- Summary of the change
-- Tests or checks run
-- Risks, rollout notes, or follow-ups
-- Linked issue when applicable
+- For requested screenshots, supplied PR media or an applicable template field, follow the [visual comparison guide](references/visual-comparison.md).
+- For other visible UI changes, suggest a comparison in the preview if useful and continue without capturing or uploading. Skip the suggestion for text-only requests.
 
 Prompt-free content is required for actual creation:
 
@@ -91,7 +90,7 @@ The preview prints the intended state machine:
 preview -> validate -> optional guarded push -> create -> verify
 ```
 
-No remote mutation occurs without `--yes`.
+When using `--body-file`, show the proposed Markdown separately. The command preview displays only the file path. No remote mutation occurs without `--yes`.
 
 ### 5. Create a PR from an existing remote branch
 
@@ -155,7 +154,7 @@ Read-only context collector. Writes sanitized files to `/tmp/github-pr-publish-*
 
 ### `scripts/create_pr.sh`
 
-Command renderer and explicit executor. Supports preview, guarded push, CLI create, REST fallback, and fake CLI tests.
+Command renderer and explicit executor. Supports preview, guarded push, CLI creation with optional `--attach`, REST fallback for text and links, and fake CLI tests.
 
 ## References
 

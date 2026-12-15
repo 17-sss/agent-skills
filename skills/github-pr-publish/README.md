@@ -23,6 +23,24 @@ Agent-neutral workflow for safely publishing GitHub pull requests with `gh`, loc
 - Includes fake `gh`/`git` tests that prove no mutation by default and no token leakage
 - Captures command output through package-local redaction before writing private context or error files; a redaction failure stops execution
 
+## Optional visual comparison
+
+Ask for before-and-after screenshots, supply media for the PR or use a repository template that requests them. The [comparison guide](references/visual-comparison.md) covers matched captures, new screens, motion and missing evidence. Ordinary PRs keep the existing workflow.
+
+For existing image URLs, put them directly in the Markdown. To preview a local comparison, put `pr.md`, `before.png` and `after.png` in the same private directory. Use the two filenames as relative image destinations in the table. Set `media_dir` to that directory's absolute path.
+
+```bash
+skills/github-pr-publish/scripts/create_pr.sh \
+  --repo OWNER/REPO --base main --head OWNER:feature-branch \
+  --title "Keep the purchase button visible on mobile" \
+  --body-file "$media_dir/pr.md" \
+  --attach "$media_dir/before.png" --attach "$media_dir/after.png"
+```
+
+Preview does not upload files. Add `--yes` only when the user has authorized publishing the PR with these specific files. The local `gh` must support `pr create --attach` and the account needs push access. If an upload fails, check for an existing PR before retrying.
+
+The helper accepts up to 50 distinct, readable, nonempty media files with `--body` or `--body-file`. Use regular files without symlinks or `#` in their paths and put alt text in the Markdown. The helper checks file extensions. Inspect the contents and confirm that each file matches its position in the draft. Local attachments cannot be combined with `--use-rest` or `--web`.
+
 ## Common Commands
 
 Read-only context collection:
@@ -93,7 +111,7 @@ skills/github-pr-publish/scripts/create_pr.sh \
 - `scripts/create_pr.sh` - Preview-first command builder and explicit executor
 - `scripts/redaction.sh` - Package-local fail-closed output capture shared by the two scripts
 - `tests/` - Fake `gh`/`git` harness and command-construction tests
-- `references/` - Maintenance notes for CLI/API behavior and agent adapters
+- `references/` - Optional visual comparison guide, CLI/API behavior and agent adapters
 - `agents/openai.yaml` - Codex Skills UI metadata only
 
 Use `SKILL.md` as the source of truth for behavior.

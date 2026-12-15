@@ -1,11 +1,13 @@
 {
   "name": "github-pr-publish",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "organization": "17-sss",
-  "date": "June 2026",
-  "abstract": "Agent-neutral workflow for safely publishing GitHub pull requests with gh, local git, and constrained GitHub REST fallback. It supports public and private repositories by using the active authenticated GitHub CLI identity, preview-by-default command construction, verified same-repository head branches, SSH alias-aware GitHub remote verification, guarded pushes, no-push explicit-head fallback checks, access diagnostics, and fake gh/git/ssh tests that prove no unintended mutation or credential leakage.",
+  "date": "December 2026",
+  "abstract": "Cross-agent workflow for drafting and publishing GitHub pull requests with gh, local git and constrained REST fallback. Supports optional before-and-after screenshots, existing media links and explicitly authorized CLI attachments. Previews operations by default, checks the active account and same-repository remotes, guards pushes and handles partial upload failures.",
   "references": [
     "https://cli.github.com/manual/gh_pr_create",
+    "https://docs.github.com/en/github-cli/github-cli/attaching-files-with-github-cli",
+    "https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/attaching-files",
     "https://cli.github.com/manual/gh_auth_status",
     "https://docs.github.com/en/rest/pulls/pulls?apiVersion=2022-11-28#create-a-pull-request",
     "https://cli.github.com/manual/gh_api",

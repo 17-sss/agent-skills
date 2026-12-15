@@ -14,6 +14,7 @@ Options:
   --title TITLE              PR title
   --body TEXT                PR body text
   --body-file FILE           PR body file
+  --attach FILE              Local image or video for --body or --body-file (repeatable, CLI only)
   --fill                     Let gh fill title/body from commits
   --fill-first               Let gh fill from first commit
   --fill-verbose             Let gh fill with verbose commit content
@@ -31,8 +32,8 @@ Options:
   --preview                  Force preview mode (default)
   -h, --help                 Show this help
 
-Default mode is preview and performs no push, PR creation, browser open, or
-mutating API request.
+Default mode is preview and performs no push, file upload, PR creation,
+browser open or mutating API request.
 USAGE
 }
 
@@ -225,6 +226,34 @@ validate_rest_content() {
   [[ -n "$BODY" || -n "$BODY_FILE" || -n "$TEMPLATE" ]] || die "REST fallback requires --body, --body-file, or --template"
 }
 
+validate_attachments() {
+  local path i j
+  (( ${#ATTACHMENTS[@]} <= 50 )) || die "at most 50 attachments are supported"
+  (( !USE_REST && !WEB )) || die "--attach cannot be combined with --use-rest or --web"
+  [[ -n "$BODY" || -n "$BODY_FILE" ]] || die "--attach requires --body or --body-file"
+  [[ -z "$TEMPLATE" && ( -z "$BODY" || -z "$BODY_FILE" ) ]] || die "provide one explicit body source for --attach"
+
+  for ((i=0; i<${#ATTACHMENTS[@]}; i++)); do
+    path=${ATTACHMENTS[i]}
+    # gh interprets a # suffix as alt text. Put alt text in the Markdown instead.
+    [[ "$path" != *'#'* ]] || die "use attachment paths without # and write alt text in the body"
+    [[ -f "$path" && -r "$path" && -s "$path" && ! -L "$path" ]] || die "attachment $((i+1)) must be a readable, nonempty regular file, not a symlink"
+    case "$(printf '%s' "$path" | LC_ALL=C tr '[:upper:]' '[:lower:]')" in
+      *.png|*.gif|*.jpg|*.jpeg|*.svg|*.mp4|*.mov|*.webm) ;;
+      *) die "attachment $((i+1)) must have a supported image or video extension" ;;
+    esac
+    for ((j=0; j<i; j++)); do
+      [[ ! "$path" -ef "${ATTACHMENTS[j]}" ]] || die "duplicate attachment $((i+1))"
+    done
+  done
+
+  if ! gh help pr create 2>/dev/null | grep -E '^[[:space:]]*(-[[:alnum:]], +)?--attach([[:space:]]|$)' >/dev/null; then
+    local message="installed gh does not advertise pr create --attach. Use approved hosted URLs or keep the comparison local."
+    if (( YES )); then die "$message"; fi
+    warn "$message"
+  fi
+}
+
 verify_remote_matches_repo() {
   local remote=$1 repo=$2 url remote_repo
   url=$(git remote get-url "$remote" 2>/dev/null) || die "remote not found: $remote"
@@ -272,6 +301,7 @@ HEAD_WAS_EXPLICIT=0
 TITLE=""
 BODY=""
 BODY_FILE=""
+ATTACHMENTS=()
 TEMPLATE=""
 FILL_MODE=""
 DRAFT=0
@@ -296,6 +326,7 @@ while [[ $# -gt 0 ]]; do
     --title) [[ $# -ge 2 ]] || die "--title requires text"; TITLE=$2; shift 2 ;;
     --body) [[ $# -ge 2 ]] || die "--body requires text"; BODY=$2; shift 2 ;;
     --body-file) [[ $# -ge 2 ]] || die "--body-file requires a file"; BODY_FILE=$2; shift 2 ;;
+    --attach) [[ $# -ge 2 ]] || die "--attach requires a file"; ATTACHMENTS+=("$2"); shift 2 ;;
     --fill|--fill-first|--fill-verbose) FILL_MODE=$1; shift ;;
     --template) [[ $# -ge 2 ]] || die "--template requires a file"; TEMPLATE=$2; shift 2 ;;
     --draft) DRAFT=1; shift ;;
@@ -318,6 +349,7 @@ done
 require_tools
 [[ -n "$REPO" ]] || die "--repo OWNER/REPO is required"
 [[ "$REPO" == */* ]] || die "--repo must be OWNER/REPO"
+if (( ${#ATTACHMENTS[@]} )); then validate_attachments; fi
 
 if [[ -z "$BASE" ]]; then
   BASE=$(gh repo view "$REPO" --json defaultBranchRef --jq .defaultBranchRef.name 2>/dev/null || true)
@@ -368,6 +400,9 @@ content_args=()
 if [[ -n "$TITLE" ]]; then content_args+=(--title "$TITLE"); fi
 if [[ -n "$BODY" ]]; then content_args+=(--body "$BODY"); fi
 if [[ -n "$BODY_FILE" ]]; then content_args+=(--body-file "$BODY_FILE"); fi
+if (( ${#ATTACHMENTS[@]} )); then
+  for path in "${ATTACHMENTS[@]}"; do content_args+=(--attach "$path"); done
+fi
 if [[ -n "$FILL_MODE" ]]; then content_args+=("$FILL_MODE"); fi
 if [[ -n "$TEMPLATE" ]]; then content_args+=(--template "$TEMPLATE"); fi
 
@@ -458,7 +493,14 @@ else
   out_file=$(mktemp)
   REDACTION_TEMP_FILES+=("$err_file" "$out_file")
   if ! capture_command "$out_file" "$err_file" "${cmd[@]}"; then
-    classify_error_file "$err_file"; print_sanitized_error_file "$err_file"; rm -f "$err_file"; exit 1
+    classify_error_file "$err_file"
+    print_sanitized_error_file "$err_file"
+    if (( ${#ATTACHMENTS[@]} )); then
+      # gh may print the new PR URL and still exit nonzero on partial upload.
+      warn "Uploads or a PR may already exist. Check the PR and its body before retrying."
+      grep -E '^https://github\.com/[[:alnum:]_.-]+/[[:alnum:]_.-]+/pull/[0-9]+$' "$out_file" >&2 || true
+    fi
+    exit 1
   fi
   url=$(cat "$out_file")
   rm -f "$err_file"

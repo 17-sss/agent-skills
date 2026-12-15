@@ -223,14 +223,15 @@ Use $github-pr-review to review https://github.com/owner/repo/pull/123. Draft th
 
 Preflight the local branch, perform the required push, and create a GitHub pull request in a safe sequence.
 
-- Preview by default; do not push or create a PR without explicit approval.
+- Preview by default. Push, upload media or create a PR only when authorized.
+- Include optional before-and-after screenshots in the repository's PR template.
 - Distinguish private repository, organization SSO, permission, and remote mismatch failures.
 - Block unsafe forks, force pushes, detached HEAD state, and incorrect remotes.
 
 Usage example:
 
 ```text
-Use $github-pr-publish to preflight the current branch and prepare a draft PR. Show the planned push and PR content before publishing anything.
+Use $github-pr-publish to preview a PR for the current branch. Compare the supplied mobile screenshots side by side. Do not push, upload files or create the PR.
 ```
 
 ### commit-helper

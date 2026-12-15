@@ -43,11 +43,17 @@ class MinimalSkillTest(unittest.TestCase):
             if path.is_file()
         )
 
-        self.assertIn('display_name: "Minimal"', adapter)
+        self.assertIn('display_name: "Minimal (Legacy)"', adapter)
+        self.assertIn('short_description: "Legacy', adapter)
+        self.assertIn("description: Legacy", (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8"))
+        self.assertIn("Legacy", metadata["abstract"])
         self.assertIn("allow_implicit_invocation: false", adapter)
         self.assertIn("$minimal", adapter)
         self.assertEqual(metadata["name"], "minimal")
-        self.assertEqual(metadata["version"], "0.1.0")
+        for catalog in ("README.md", "README.ko.md"):
+            lines = (REPO_ROOT / catalog).read_text(encoding="utf-8").splitlines()
+            groups = [line.split("`")[1] for line in lines if "(#minimal)" in line]
+            self.assertEqual(groups, ["Legacy"])
         self.assertEqual(metadata["references"], [])
         for forbidden in ("Ponytail", "completion-loop"):
             self.assertNotIn(forbidden, package_text)

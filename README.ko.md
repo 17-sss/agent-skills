@@ -47,12 +47,13 @@ npx skills add 17-sss/agent-skills --list
 스킬 이름을 누르면 복사해서 쓸 수 있는 예시로 이동합니다. 필요한 도구는 [스킬별 호환성 표(영문)](docs/skill-classification.md#audited-inventory)에서 확인하세요.
 
 - `Planning`: [`spec-interview`](#spec-interview)로 모호한 요구사항을 구체화합니다.
-- `Execution`: 변경 범위를 작게 유지하려면 [`minimal`](#minimal), 승인된 작업을 구현하고 검증하려면 [`completion-loop`](#completion-loop)을 씁니다.
+- `Execution`: [`completion-loop`](#completion-loop)으로 승인한 작업을 구현하고 검증합니다.
 - `Design`: [`design-loop`](#design-loop)로 실행 중인 화면을 개선하고, 기준 화면이 정해져 있다면 [`visual-match`](#visual-match)로 맞춥니다.
 - `Git Workflow`: 새 커밋은 [`commit-helper`](#commit-helper)로 만들고 기존 커밋은 [`commit-history-cleanup`](#commit-history-cleanup)으로 정리합니다. PR을 검토할 때는 [`github-pr-review`](#github-pr-review), 초안을 작성하거나 게시할 때는 [`github-pr-publish`](#github-pr-publish)를 씁니다.
 - `Project Memory`: 다음에 이어 할 일은 [`handoff-memory`](#handoff-memory), 과거 결정의 배경은 [`project-chronicle`](#project-chronicle), 프로젝트 사용법은 [`project-docs`](#project-docs)로 정리합니다.
 - `Experimental`: [`audio-asset-generator`](#audio-asset-generator)로 제품에 쓸 소리를 만들고, [`godot-dev-loop`](#godot-dev-loop)로 Godot 게임을 다듬습니다. 두 스킬은 아직 검증 중이라 동작과 사용법이 달라질 수 있습니다.
 - `Codex`: [`reviewed-plan`](#reviewed-plan)으로 구현 계획을 검토하고, [`milestone-runner`](#milestone-runner)로 작업을 단계별로 이어가며, [`review-gate`](#review-gate)로 PR 생성이나 병합 전 위험을 점검합니다.
+- `Legacy`: 기존 요청에서 사용하던 [`minimal`](#minimal)을 계속 호출할 수 있습니다.
 
 ## 사용 원칙
 
@@ -76,19 +77,6 @@ $spec-interview
 기존 권한 구조부터 확인해줘.
 질문은 한 번에 하나씩 하고
 요구사항 정리까지만 해줘.
-```
-
-### minimal
-
-[문제가 생긴 코드와 호출 경로](skills/minimal/SKILL.md)를 따라가며 기존 구현을 활용해 필요한 만큼만 고칩니다. 입력 검증, 접근성, 회귀 테스트 등은 그대로 지킵니다.
-
-사용 예시:
-
-```text
-$minimal
-같은 검색어의 중복 요청을 막아줘.
-기존 캐시를 활용하고 요청 실패 후
-재시도하는 경우도 테스트해줘.
 ```
 
 ### completion-loop
@@ -254,6 +242,19 @@ $godot-dev-loop
 게임의 기본 구상과 종료 조건을 정하고
 실제 창을 캡처해 PNG를 확인해줘.
 자동 반복 실행 전에 멈춰줘.
+```
+
+### minimal
+
+**레거시 스킬입니다.** [Minimal](skills/minimal/SKILL.md)은 호환성 문제와 중대한 오류만 수정합니다. 새 프로젝트에서는 코드 재사용과 테스트 유지 원칙을 프로젝트의 에이전트 지침에 적어 두세요.
+
+사용 예시:
+
+```text
+$minimal
+같은 검색어의 중복 요청을 막아줘.
+기존 캐시를 활용하고 요청 실패 후
+재시도하는 경우도 테스트해줘.
 ```
 
 ## Codex 특화 워크플로

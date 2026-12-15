@@ -14,7 +14,6 @@
       "name": "execution",
       "source": "./",
       "skills": [
-        "./skills/minimal",
         "./skills/completion-loop"
       ]
     },
@@ -58,6 +57,13 @@
         "./skills/handoff-memory",
         "./skills/project-chronicle",
         "./skills/project-docs"
+      ]
+    },
+    {
+      "name": "legacy",
+      "source": "./",
+      "skills": [
+        "./skills/minimal"
       ]
     }
   ]

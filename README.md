@@ -47,12 +47,13 @@ npx skills add 17-sss/agent-skills --list
 Choose a name to jump to a copyable prompt. The [compatibility table](docs/skill-classification.md#audited-inventory) lists the tools each skill needs.
 
 - `Planning`: [`spec-interview`](#spec-interview) turns an open question into requirements.
-- `Execution`: [`minimal`](#minimal) keeps the change small. [`completion-loop`](#completion-loop) carries approved work through verification.
+- `Execution`: [`completion-loop`](#completion-loop) carries approved work through verification.
 - `Design`: [`design-loop`](#design-loop) improves a working UI. [`visual-match`](#visual-match) matches a specific reference.
 - `Git Workflow`: [`commit-helper`](#commit-helper) writes a new commit and [`commit-history-cleanup`](#commit-history-cleanup) reviews existing commits. Use [`github-pr-review`](#github-pr-review) to review a PR or [`github-pr-publish`](#github-pr-publish) to prepare or open one.
 - `Project Memory`: [`handoff-memory`](#handoff-memory) records where to resume, [`project-chronicle`](#project-chronicle) explains past decisions and [`project-docs`](#project-docs) teaches readers how to use the project.
 - `Experimental`: [`audio-asset-generator`](#audio-asset-generator) creates product audio. [`godot-dev-loop`](#godot-dev-loop) iterates on a Godot game. Both are still being validated and may change.
 - `Codex`: [`reviewed-plan`](#reviewed-plan) reviews a plan, [`milestone-runner`](#milestone-runner) runs work in resumable stages and [`review-gate`](#review-gate) checks readiness before a PR or merge.
+- `Legacy`: [`minimal`](#minimal) remains available for existing prompts.
 
 ## Usage Principles
 
@@ -76,19 +77,6 @@ Who can issue or revoke team API keys?
 Check the existing permissions.
 Ask one question at a time.
 Stop at the requirements.
-```
-
-### minimal
-
-[Trace the affected code](skills/minimal/SKILL.md) and reuse existing patterns to fix the cause with the smallest change that meets the requirement. Preserve validation, accessibility and regression coverage.
-
-Usage example:
-
-```text
-$minimal
-Deduplicate identical searches.
-Reuse the cache and test retries
-after a request fails.
 ```
 
 ### completion-loop
@@ -257,6 +245,19 @@ Set up this Godot 4 project.
 Agree on the brief and stop criteria.
 Capture a real window. Check the PNG.
 Stop before the automatic loop.
+```
+
+### minimal
+
+**Legacy.** [Minimal](skills/minimal/SKILL.md) receives compatibility and critical fixes only. For new work, put your preferences for reusing code and preserving tests in the project’s agent instructions.
+
+Usage example:
+
+```text
+$minimal
+Deduplicate identical searches.
+Reuse the cache and test retries
+after a request fails.
 ```
 
 ## Codex-native Workflows

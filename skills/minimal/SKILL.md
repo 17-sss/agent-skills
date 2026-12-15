@@ -1,9 +1,11 @@
 ---
 name: minimal
-description: Find and implement the smallest correct change within accepted scope. Use $minimal only when the user explicitly asks to prioritize reuse and platform capabilities over unnecessary code, abstractions, files, configuration, or dependencies.
+description: Legacy cross-agent skill for existing $minimal requests. Reuse project code and platform capabilities to make the smallest correct change within the accepted scope.
 ---
 
 # Minimal
+
+**Legacy.** Existing prompts still work. For new projects, put your reuse and verification preferences in the project's agent instructions. This package receives compatibility and critical fixes only.
 
 ## Purpose and boundary
 

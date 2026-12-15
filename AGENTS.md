@@ -8,7 +8,8 @@ This repository is a catalog of reusable agent skills. The repository root is no
 - Each skill should be self-contained and installable on its own
 - Root documentation should describe the catalog, not duplicate skill internals
 - `README.md` is the default English catalog and `README.ko.md` is its Korean counterpart; keep their skill inventory, grouping, usage examples, and maintenance commands aligned
-- `.claude-plugin/marketplace.json` is compatibility metadata used by the `skills` CLI to group skills under `Codex`, `Planning`, `Execution`, `Design`, `Git Workflow`, `Project Memory`, and `Experimental`
+- `.claude-plugin/marketplace.json` is compatibility metadata used by the `skills` CLI to group skills under `Codex`, `Planning`, `Execution`, `Design`, `Git Workflow`, `Project Memory`, `Experimental`, and `Legacy`
+- Keep `minimal` in `Legacy` for existing callers. Preserve its install path and explicit invocation. Limit changes to compatibility and critical fixes.
 - Keep Codex-dependent workflows under `Codex`; cross-agent skills are grouped by purpose, with `audio-asset-generator` and `godot-dev-loop` under `Experimental` to make their maturity visible
 - Keep display grouping and runtime compatibility distinct without introducing Claude Code runtime dependencies into the skills; experimental skills must identify their status in their description, UI metadata, and catalog documentation
 

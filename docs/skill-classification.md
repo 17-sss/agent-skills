@@ -2,18 +2,17 @@
 
 [English catalog](../README.md#at-a-glance) | [한국어 카탈로그](../README.ko.md#한눈에-보기) | [Installation](#codex-installation-paths) | [Maintenance](#maintenance-rule)
 
-Choose a skill by the job you need done. Then check whether your agent provides the tools to finish it. These are the **17 skills in seven groups** reviewed on 2026-12-15.
+Choose a skill by the job you need done. Then check whether your agent provides the tools to finish it. These are the **17 skills in eight groups** reviewed on 2026-12-16.
 
 ## Audited inventory
 
-The first six groups below contain 14 cross-agent skills. Each can run in Codex or another agent with the listed capabilities. The three skills in the `Codex` group require Codex features. Both `Experimental` skills are still being validated and their interfaces may change.
+The first seven groups below contain 14 cross-agent skills. Each can run in Codex or another agent with the listed capabilities. The three skills in the `Codex` group require Codex features. Both `Experimental` skills are still being validated and their interfaces may change.
 
 **Explicit** means the package sets `allow_implicit_invocation: false` in `agents/openai.yaml`. In Codex, invoke those skills by name with `$skill-name`. **Default** leaves invocation to the host's policy. Either way, a skill can run on its own. Select a name to read its instructions.
 
 | Group | Skill | Invocation | Tools and limits |
 | --- | --- | --- | --- |
 | Planning | [`spec-interview`](../skills/spec-interview/SKILL.md) | Explicit | Read-only repository access and a way to ask the user a question. Plain text works. |
-| Execution | [`minimal`](../skills/minimal/SKILL.md) | Explicit | Project code, callers and tests to identify and verify the smallest correct change. |
 | Execution | [`completion-loop`](../skills/completion-loop/SKILL.md) | Explicit | Editing and tests. Higher-risk changes can require a fresh reviewer with enforced read-only access. Goal tracking is optional. |
 | Design | [`design-loop`](../skills/design-loop/SKILL.md) | Default | A runnable UI, rendered captures and interaction checks. Product Design is optional. |
 | Design | [`visual-match`](../skills/visual-match/SKILL.md) | Explicit | Comparable renders, image inspection and the bundled Python scoring tools. |
@@ -26,6 +25,7 @@ The first six groups below contain 14 cross-agent skills. Each can run in Codex 
 | Project Memory | [`project-docs`](../skills/project-docs/SKILL.md) | Default | Project files and examples. The optional local link checker uses Python 3.9+. Reviewing screenshots requires an image viewer. |
 | Experimental | [`audio-asset-generator`](../skills/audio-asset-generator/SKILL.md) | Explicit | Python can synthesize short WAV effects locally. Actual playback and richer audio need appropriate tools. |
 | Experimental | [`godot-dev-loop`](../skills/godot-dev-loop/SKILL.md) | Explicit | Git, Python, Bash, Godot 4, a graphical session, image inspection and a fresh process per iteration. |
+| Legacy | [`minimal`](../skills/minimal/SKILL.md) | Explicit | Existing prompts can still request a small, verified change. Maintenance covers compatibility and critical fixes only. |
 | Codex | [`reviewed-plan`](../skills/reviewed-plan/SKILL.md) | Explicit | Independent Codex Architect and Critic reviews with enforced read-only access. |
 | Codex | [`milestone-runner`](../skills/milestone-runner/SKILL.md) | Explicit | Codex Goal tools, a native reviewer and Python to maintain the repository's milestone records. |
 | Codex | [`review-gate`](../skills/review-gate/SKILL.md) | Explicit | Two independent Codex reviews with enforced read-only access, one for correctness and one for architecture. |

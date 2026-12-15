@@ -113,7 +113,8 @@ CROSS_AGENT_SKILL_NAMES = (
 TUI_SKILL_GROUPS = {
     "codex": CODEX_SKILL_NAMES,
     "design": ("design-loop", "visual-match"),
-    "execution": ("minimal", "completion-loop"),
+    "execution": ("completion-loop",),
+    "legacy": ("minimal",),
     "experimental": ("audio-asset-generator", "godot-dev-loop"),
     "git-workflow": ("commit-helper", "commit-history-cleanup", "github-pr-review", "github-pr-publish"),
     "planning": ("spec-interview",),

@@ -1,27 +1,27 @@
 {
-  "reviewed_at": "2026-07-20",
+  "reviewed_at": "2026-12-15",
   "upstream": {
     "repository": "https://github.com/Yeachan-Heo/oh-my-codex.git",
     "ref": "refs/heads/main",
-    "reviewed_commit": "435d4a9cc982ffaf83fabbfbb8711ae6c178ffca",
+    "reviewed_commit": "f9fb1055f5c96bf7f89af75690aa04d97bf9a110",
     "skills": {
       "spec-interview": {
-        "sha256": "9979d0d4aef4e917af9559ce952f51530c525263d545c01f4780372078523bb0"
+        "sha256": "1b5fd35fe1450bc5f5ee1fe0c59688a7fa335d76747a054fea144b532e54d014"
       },
       "reviewed-plan": {
-        "sha256": "94112c682fa83b700c8cd649bb9921320e79e644a27f661b64f4f3bbd0a6ab83"
+        "sha256": "89e3a8d00547230b8d01fdddf38c249a1e0ee3e68e7e90a8f9b1643f43b82cd2"
       },
       "completion-loop": {
-        "sha256": "d0deea711929dc2797803f6940f666ee95d3d59308750667331c3f242da2e1db"
+        "sha256": "1cc239daa9d1c034aa0cb4e4fd6246f1453128c57b3004963b63ba39083b58dd"
       },
       "visual-match": {
-        "sha256": "ed55aee5968859d4655679f6e7a7dfee1a2a2e9313fdb2c71a2e90824f79f6d7"
+        "sha256": "f18a5a68667877e50d752782aba270aa776eef107971aaea270d5c9b6da2e1bd"
       },
       "review-gate": {
-        "sha256": "52cd2a7bed15900e23e9850542dc83e7f26a499745d97401445712f354e94ccc"
+        "sha256": "f471c60892ab6c321ee98e44fa8b963141e4246f83a301264b49bd9260edcb7e"
       },
       "milestone-runner": {
-        "sha256": "c6d8d253dd0f3041c0c671838a346218a03c1479169777ede02734dffe8d3c73"
+        "sha256": "b9c194fb9ba4877c44add7e5c7df415341a91e5baddf24a1336ac49875804e46"
       }
     }
   },
@@ -59,7 +59,8 @@
         "Triggering subagent workflows",
         "skill instructions request it",
         "Subagents inherit your current sandbox policy.",
-        "such as explicitly marking one to work in read-only mode."
+        "Set sandbox and approval controls on the parent session.",
+        "they don't create a separate\nread-only sandbox."
       ],
       "skills and plugins": [
         "Skills use **progressive disclosure**",

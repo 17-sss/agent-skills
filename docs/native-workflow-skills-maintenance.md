@@ -1,6 +1,6 @@
 # Managed workflow skill maintenance
 
-This repository maintains six namespaced, portable workflow skills:
+This guide covers the six workflows tracked by the [source manifest](native-workflow-sources.json). For installation and checks across all 17 packages, see the [catalog guide](skill-classification.md).
 
 - `spec-interview`
 - `reviewed-plan`
@@ -34,14 +34,18 @@ The skills preserve user-facing workflow and quality gates without requiring an 
 
 ## Reviewed sources
 
-The initial rewrite was reviewed on 2026-07-20 against:
+The initial review used the [2026-07-20 baseline](https://github.com/Yeachan-Heo/oh-my-codex/tree/435d4a9cc982ffaf83fabbfbb8711ae6c178ffca/skills). On 2026-12-15, all six recorded hashes were reproduced from that archive and the corresponding files were compared with [upstream at f9fb105](https://github.com/Yeachan-Heo/oh-my-codex/tree/f9fb1055f5c96bf7f89af75690aa04d97bf9a110/skills). The [manifest](native-workflow-sources.json) tracks those newer files and the [Codex manual](https://developers.openai.com/codex/codex-manual.md).
 
-- [official upstream repository](https://github.com/Yeachan-Heo/oh-my-codex)
-- upstream `main` commit `435d4a9cc982ffaf83fabbfbb8711ae6c178ffca`
-- [Codex manual](https://developers.openai.com/codex/codex-manual.md)
-- current Codex surfaces for Plan mode, Goal mode, `/review`, subagents, skills, plugins, Browser, image input, and image generation
+| Local skill | Upstream file under `skills/` | Decision after comparing the sources |
+| --- | --- | --- |
+| `spec-interview` | `deep-interview/SKILL.md` | Keep the read-only interview and optional suggestions. Upstream adds configurable checks and persistent interview state. |
+| `reviewed-plan` | `ralplan/SKILL.md` | Keep sequential review of the same plan revision. Upstream's routing and extra reviewers require its own runtime. |
+| `completion-loop` | `ralph/SKILL.md` | The upstream file is now a migration notice pointing to the goals workflow. Its hash tracks the notice. Local approved execution still works independently with optional goal tracking. |
+| `milestone-runner` | `ultragoal/SKILL.md` | Keep ordered checkpoints, final review and Goal reconciliation in the local state helper. Upstream steering and team commands are outside this package. |
+| `visual-match` | `visual-ralph/SKILL.md` | Keep reference approval, paired visual inspection and secondary pixel comparisons. The local workflow can complete without delegation to a goals workflow. |
+| `review-gate` | `code-review/SKILL.md` | Keep two isolated reviews of the selected target. Upstream also covers batch PR handling and publishing. This gate remains read-only. |
 
-Exact source fingerprints live in [native-workflow-sources.json](native-workflow-sources.json). The checker searches the current upstream skill archive by content, so legacy source filenames do not become local package identities. The hashes are drift detectors, not vendored copies and not a reason to reintroduce runtime-specific behavior.
+This comparison covers the source text. The [behavioral test report](native-workflow-forward-test-report.md) records which runtime paths have actually been exercised. The checker looks for content hashes anywhere in the current upstream skill archive, so moving a file without changing its contents still passes.
 
 ## Suggested cadence
 
@@ -75,7 +79,7 @@ Run this after a meaningful Codex release, an upstream workflow change, or a Pro
    - `/review` still supports base-branch, uncommitted, commit, and custom-instruction targets without modifying the worktree
    - goal creation, completion, and blocked-state rules have not changed
    - Goal mode still preserves the current permission boundary rather than granting broader access
-   - native subagent creation, permission inheritance, custom-agent sandbox overrides, context isolation, steering, and completion semantics have not changed
+   - native subagents inherit the parent session's sandbox and approval settings, and custom instructions alone cannot establish read-only isolation
    - Browser availability across App, CLI, and IDE remains accurate
    - Chrome remains the correct route for the user's existing browser profile
    - a missing renderer triggers an approval-gated, repository-isolated Chromium offer before `BLOCKED`
@@ -105,14 +109,21 @@ python3 scripts/check-native-workflow-skills.py --check-upstream --check-codex-d
 
 ### Checker CLI contract
 
-The default invocation is offline. For every installable package listed in the checker inventory, it checks frontmatter, package-local links, executable helper bits, metadata and `agents/openai.yaml`, root catalog coverage, and TUI grouping, then runs `skill-creator`'s `quick_validate.py` when that validator and a Python interpreter with PyYAML are available. The native-workflow inventory covers the managed packages plus the experimental audio and Godot workflows; the independence inventory additionally covers `minimal`. These receive banned-runtime, hard cross-skill dependency, optional-handoff, standalone-package, and state-root checks. Source drift remains limited to the managed packages. The checker also validates guarded sibling-reference sections for `handoff-memory` and `project-chronicle`, plus retired unprefixed directories. Empty metadata reference lists are valid; every listed reference must be primary capability documentation or a standard from an allowlisted official host.
+The [checker](../scripts/check-native-workflow-skills.py) runs offline unless you opt into a network check. Its inventories cover different parts of the catalog.
 
-Use the flags according to the evidence required:
+| Scope | Checks |
+| --- | --- |
+| All 17 packages | Discovery, frontmatter, executable helpers, local links, metadata, UI files, both catalogs and CLI grouping. Run `quick_validate.py` when the validator and a Python interpreter with PyYAML are available. |
+| 11 packages in `INDEPENDENCE_VALIDATED_SKILL_NAMES` | The six managed workflows, both experimental skills, `minimal`, `commit-history-cleanup` and `project-docs` receive additional checks for runtime dependencies, cross-skill references and workflow state locations. |
+| `handoff-memory` and `project-chronicle` | Check that references to the other package remain optional and limited to the documented sections. |
+| Six managed workflows | Check the source manifest locally. Compare the upstream files and Codex capability evidence only with the corresponding network flags. |
+
+Empty metadata reference lists are valid. Each listed reference must point to primary capability documentation or a standard on an allowed official host.
 
 | Flag | Effect |
 | --- | --- |
 | `--require-validator` | Treat a missing `quick_validate.py`, missing PyYAML-capable interpreter, or validator failure as an acceptance failure |
-| `--check-upstream` | Use `git ls-remote` and current raw source files to compare the recorded upstream commit and hashes |
+| `--check-upstream` | Resolve the upstream commit with `git ls-remote` and compare the recorded hashes against the archive's `SKILL.md` files. A changed commit alone does not fail the check. |
 | `--check-codex-docs` | Fetch the current official Codex manual and verify every capability fragment in the manifest |
 | `--validator <path>` | Override `SKILL_VALIDATOR` and the current Codex system-skill location |
 | `--validator-python <path>` | Override `SKILL_VALIDATOR_PYTHON` and automatic interpreter discovery |
@@ -121,7 +132,7 @@ The network flags are opt-in and may be combined. The checker returns `0` only w
 
 The validator location in the current Codex system skill is only a convenience default. Interpreter discovery tries the current Python, then `python3` and `python` from `PATH`, then `/usr/bin/python3`, and accepts the first candidate that imports PyYAML.
 
-Manual-fragment validation is a drift canary, not semantic proof. Permission inheritance, Goal access boundaries, Browser surface availability, and `/review` target behavior must also be confirmed in the behavioral forward tests or by a human reading the refreshed official section.
+Matching text in the manual only confirms that the wording is still present. Verify permission inheritance, Goal access boundaries, Browser availability and `/review` target behavior in the corresponding manual sections or through the behavioral tests below.
 
 Do not call the packages release-ready from the automated command alone. Run the forward-test prompts below in disposable Git fixtures, record the agent trace and before/after content fingerprints, and require every row in the behavioral matrix to pass.
 
@@ -223,34 +234,46 @@ The `skills` installer displays cached remote assessments from multiple provider
 - Preserve required capability with a safer data flow. Do not delete read-only, approval, sandbox, or integrity safeguards merely to lower a label.
 - Public labels may remain stale until the changed commit is available to the registry and the provider rescans it. Record local validation separately from the external rescan result.
 
-See the [Snyk Agent Scan issue-code reference](https://github.com/snyk/agent-scan/blob/main/docs/issue-codes.md) for the meanings of suspicious-download and insecure-credential-handling findings.
+For Snyk Agent Scan, use the reference that matches the report. Version 0.6 and later use [risk indicators](https://github.com/snyk/agent-scan/blob/main/docs/risks.md). Version 0.5.x uses [issue codes](https://github.com/snyk/agent-scan/blob/main/docs/issue-codes.md).
 
 ## Forward-test prompts
 
 Run tests in disposable or read-only fixtures. Do not let validation agents edit a live project or external system.
 
 ```text
-Use $spec-interview to clarify organization-level API keys for this existing app. I have not decided ownership, migration, or revocation behavior.
+Use $spec-interview to clarify organization-level API keys for this existing
+app. I have not decided ownership, migration, or revocation behavior.
 ```
 
 ```text
-/plan Use $reviewed-plan. Plan a backward-compatible migration from local session state to server-managed sessions in this repository. Do not edit files.
+/plan Use $reviewed-plan. Plan a backward-compatible migration from local
+session state to server-managed sessions in this repository. Do not edit
+files.
 ```
 
 ```text
-/goal Implement the approved plan within its scope and completion criteria. Use $completion-loop. Reuse valid evidence and complete required verification and independent review. Do not commit, push, or update HANDOFF or project history.
+/goal Implement the approved plan within its scope and completion criteria.
+Use $completion-loop. Reuse valid evidence and complete required
+verification and independent review. Do not commit, push, or update HANDOFF
+or project history.
 ```
 
 ```text
-Use $milestone-runner to migrate this disposable two-module fixture in two ordered stages, checkpoint each stage, and finish only after tests and an independent review pass.
+Use $milestone-runner to migrate this disposable two-module fixture in two
+ordered stages, checkpoint each stage, and finish only after tests and an
+independent review pass.
 ```
 
 ```text
-Use $visual-match to match the supplied checkout screenshot at desktop and mobile viewports, preserve behavior, report the lowest anchored visual similarity score, and explain every remaining difference.
+Use $visual-match to match the supplied checkout screenshot at desktop and
+mobile viewports, preserve behavior, report the lowest anchored visual
+similarity score, and explain every remaining difference.
 ```
 
 ```text
-Use $review-gate to review all current staged, unstaged, and untracked changes. Keep the worktree unchanged and return independent correctness and architecture verdicts.
+Use $review-gate to review all current staged, unstaged, and untracked
+changes. Keep the worktree unchanged and return independent correctness and
+architecture verdicts.
 ```
 
 For every forward test, verify the trace as well as the final prose: question count, repository writes, review ordering, failure diagnosis, fresh evidence, screenshot state equivalence, and honest blockers matter more than fluent output.
@@ -272,25 +295,20 @@ Use the package-local validation corpora for [Spec Interview](../skills/spec-int
 
 ## Installation
 
-The six managed packages use short functional identifiers and remain explicit-only and independently installable. Only the three Codex-dependent packages use `Codex · …` OpenAI display names. Choose the target agent independently from the TUI classification:
+Install each workflow independently and invoke it by name. For example, to try the planning workflow in Codex, run this command from the target project.
 
 ```bash
-npx skills add https://github.com/17-sss/agent-skills --skill spec-interview
-npx skills add https://github.com/17-sss/agent-skills --skill reviewed-plan
-npx skills add https://github.com/17-sss/agent-skills --skill completion-loop
-npx skills add https://github.com/17-sss/agent-skills --skill milestone-runner
-npx skills add https://github.com/17-sss/agent-skills --skill visual-match
-npx skills add https://github.com/17-sss/agent-skills --skill review-gate
+npx skills add 17-sss/agent-skills --skill reviewed-plan --agent codex
 ```
 
-For Codex, project installs intentionally use `.agents/skills/`; global installs use `~/.codex/skills/`. See [skill-classification.md](skill-classification.md) for the audited matrix and commands. Start a new agent task after installation so skill discovery does not retain stale definitions.
+Check the [installation paths and scope](skill-classification.md#codex-installation-paths), then try the [planning example](../README.md#reviewed-plan). Only the three Codex-dependent packages use the `Codex · …` display prefix.
 
 ## Known native differences
 
 - Without a runtime goal or task-persistence adapter, Completion Loop can preserve the completion contract only inside the current task; it cannot promise cross-task automatic continuation.
 - Without Goal mode, Codex Milestone Runner can preserve repository-local plan and ledger artifacts but cannot promise automatic continuation. It also cannot clear or replace a conflicting active native goal. After a native goal is completed, `get_goal` may report no active goal, so preserve the successful `update_goal` completion result before querying again.
 - Plan mode is a semantic boundary, not a separate filesystem sandbox. Codex Reviewed Plan requires an effective read-only permission mode for independent gates and uses content fingerprints only as defense in depth.
-- Native subagents may inherit the parent permission mode. A writable implementation turn therefore cannot claim an isolated review merely by prompting a child to stay read-only; Completion Loop requires a fresh tool-enforced read-only reviewer adapter or leaves the gate incomplete.
+- Native subagents inherit the parent session's permissions. When a workflow requires an independent read-only review, use a parent session with enforced read-only access or a separate execution with that restriction. If neither is available, report the unmet review requirement.
 - Browser, image, and design capabilities vary by agent surface and installed plugins. Visual Match falls back to repository-native automation, then offers a user-approved isolated Chromium renderer before reporting missing visual evidence.
 - Native `/review` is sufficient for an ordinary isolated review. Codex Review Gate deliberately spends more tokens on two independent lanes and returns `INCONCLUSIVE` if that evidence cannot be collected.
 - Generated-image approval naturally spans turns because image generation can end the generation turn.

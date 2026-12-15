@@ -91,8 +91,8 @@ The skill itself can be installed globally or per-project. The shared HANDOFF da
 
 ### Codex
 
-- Global install: `$CODEX_HOME/skills/handoff-memory` or `~/.codex/skills/handoff-memory`
-- Project-local install: `<repo>/.agents/skills/handoff-memory`
+- Project scope uses `<repo>/.agents/skills/handoff-memory`.
+- User scope uses `~/.agents/skills/handoff-memory`.
 
 ### Other Agents
 

@@ -16,8 +16,8 @@ Keep the shared HANDOFF data inside the repository even when the skill itself is
 
 ## Codex
 
-- Global install: `$CODEX_HOME/skills/handoff-memory` or `~/.codex/skills/handoff-memory`
-- Project-local install: `<repo>/.agents/skills/handoff-memory`
+- Project scope uses `<repo>/.agents/skills/handoff-memory`.
+- User scope uses `~/.agents/skills/handoff-memory`.
 - Agent-specific files such as `<repo>/.codex/README.md` or `<repo>/AGENTS.md` can point the agent at `docs/HANDOFF.md`
 
 ## Claude Code

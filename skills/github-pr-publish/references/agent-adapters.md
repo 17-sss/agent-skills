@@ -4,7 +4,7 @@ This package is intentionally agent-neutral. The baseline workflow is `SKILL.md`
 
 ## Codex
 
-Install under a discoverable skills directory such as `$CODEX_HOME/skills/github-pr-publish`, `~/.codex/skills/github-pr-publish`, or a project-local skill path. `agents/openai.yaml` is UI metadata only.
+Use `<repo>/.agents/skills/github-pr-publish` for one project or `~/.agents/skills/github-pr-publish` for your user account. `agents/openai.yaml` is UI metadata only.
 
 `gh` commands that contact GitHub may need network access in sandboxed environments. Prefer the authenticated `gh` session and never ask the user to paste token values into prompts or files.
 

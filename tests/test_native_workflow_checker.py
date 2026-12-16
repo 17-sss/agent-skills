@@ -56,14 +56,7 @@ class NativeWorkflowCheckerTest(unittest.TestCase):
                 "milestone-runner",
             },
         )
-        self.assertEqual(
-            set(checker.CODEX_SKILL_NAMES),
-            {
-                "reviewed-plan",
-                "milestone-runner",
-                "review-gate",
-            },
-        )
+        self.assertEqual(checker.CODEX_SKILL_NAMES, ())
         self.assertEqual(
             set(checker.NATIVE_WORKFLOW_SKILL_NAMES),
             {
@@ -108,25 +101,9 @@ class NativeWorkflowCheckerTest(unittest.TestCase):
                 "visual-match",
             },
         )
-        self.assertEqual(
-            set(checker.CROSS_AGENT_SKILL_NAMES),
-            {
-                "audio-asset-generator",
-                "design-loop",
-                "godot-dev-loop",
-                "spec-interview",
-                "completion-loop",
-                "visual-match",
-                "handoff-memory",
-                "project-chronicle",
-                "project-docs",
-                "github-pr-review",
-                "github-pr-publish",
-                "commit-helper",
-                "commit-history-cleanup",
-                "minimal",
-            },
-        )
+        self.assertEqual(checker.CROSS_AGENT_SKILL_NAMES, checker.INSTALLABLE_SKILL_NAMES)
+        self.assertIn("code.claude.com", checker.ALLOWED_REFERENCE_HOSTS)
+        self.assertIn("geminicli.com", checker.ALLOWED_REFERENCE_HOSTS)
         self.assertIn("playwright.dev", checker.ALLOWED_REFERENCE_HOSTS)
         self.assertIn("docs.godotengine.org", checker.ALLOWED_REFERENCE_HOSTS)
         errors = []
@@ -146,10 +123,7 @@ class NativeWorkflowCheckerTest(unittest.TestCase):
             checker.validate_tui_group_manifest(errors)
         self.assertEqual(errors, [])
 
-    def test_tui_group_manifest_rejects_cross_agent_skills_in_codex(self):
-        manifest = json.loads(checker.TUI_GROUP_MANIFEST.read_text(encoding="utf-8"))
-        codex_group = next(group for group in manifest["plugins"] if group["name"] == "codex")
-        codex_group["skills"].append("./skills/spec-interview")
+    def manifest_errors(self, manifest):
         with tempfile.TemporaryDirectory(dir=REPO_ROOT) as temp_dir:
             manifest_path = Path(temp_dir) / "marketplace.json"
             manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
@@ -157,15 +131,30 @@ class NativeWorkflowCheckerTest(unittest.TestCase):
                 errors = []
                 with redirect_stdout(io.StringIO()):
                     checker.validate_tui_group_manifest(errors)
-        self.assertTrue(any("TUI group codex must exactly match" in error for error in errors))
+        return errors
+
+    def test_tui_group_manifest_rejects_empty_or_populated_codex_group(self):
+        for paths in ([], ["./skills/reviewed-plan"], ["./skills/spec-interview"]):
+            with self.subTest(paths=paths):
+                manifest = json.loads(checker.TUI_GROUP_MANIFEST.read_text(encoding="utf-8"))
+                manifest["plugins"].append({"name": "codex", "source": "./", "skills": paths})
+                self.assertTrue(any("groups must be exactly" in error
+                                    for error in self.manifest_errors(manifest)))
+
+    def test_tui_group_manifest_rejects_misplaced_workflows_even_when_inventory_is_complete(self):
+        manifest = json.loads(checker.TUI_GROUP_MANIFEST.read_text(encoding="utf-8"))
+        groups = {group["name"]: group["skills"] for group in manifest["plugins"]}
+        groups["git-workflow"].remove("./skills/review-gate")
+        groups["planning"].append("./skills/review-gate")
+        errors = self.manifest_errors(manifest)
+        for group in ("git-workflow", "planning"):
+            self.assertTrue(any(f"TUI group {group} must exactly match" in error for error in errors))
 
     def test_cross_agent_groups_reject_codex_display_prefix(self):
         original_read_text = Path.read_text
-        for group_name, names in checker.TUI_SKILL_GROUPS.items():
-            if group_name == "codex":
-                continue
-            with self.subTest(group=group_name):
-                skill_path = REPO_ROOT / "skills" / names[0] / "agents" / "openai.yaml"
+        for name in checker.CROSS_AGENT_SKILL_NAMES:
+            with self.subTest(skill=name):
+                skill_path = REPO_ROOT / "skills" / name / "agents" / "openai.yaml"
 
                 def read_with_wrong_prefix(path, *args, **kwargs):
                     content = original_read_text(path, *args, **kwargs)

@@ -60,10 +60,10 @@ INSTALLABLE_SKILL_NAMES = (
     "spec-interview",
     "visual-match",
 )
-CODEX_SKILL_NAMES = (
-    "reviewed-plan",
-    "milestone-runner",
-    "review-gate",
+# Host-specific adapters and display groups do not determine runtime requirements.
+CODEX_SKILL_NAMES: tuple[str, ...] = ()
+CROSS_AGENT_SKILL_NAMES = tuple(
+    name for name in INSTALLABLE_SKILL_NAMES if name not in CODEX_SKILL_NAMES
 )
 OPTIONAL_HANDOFF_HEADING = "## Offer an optional next workflow"
 OPTIONAL_HANDOFF_PATTERNS = {
@@ -96,31 +96,16 @@ HARD_HANDOFF_PATTERNS = {
         r"(?i)\b(?:cannot|can't) continue without\b"
     ),
 }
-CROSS_AGENT_SKILL_NAMES = (
-    "audio-asset-generator",
-    "design-loop",
-    "godot-dev-loop",
-    "spec-interview",
-    "completion-loop",
-    "visual-match",
-    "handoff-memory",
-    "project-chronicle",
-    "project-docs",
-    "github-pr-review",
-    "github-pr-publish",
-    "commit-helper",
-    "commit-history-cleanup",
-    "minimal",
-)
 TUI_SKILL_GROUPS = {
-    "codex": CODEX_SKILL_NAMES,
+    "planning": ("spec-interview", "reviewed-plan"),
+    "execution": ("completion-loop", "milestone-runner"),
     "design": ("design-loop", "visual-match"),
-    "execution": ("completion-loop",),
-    "legacy": ("minimal",),
-    "experimental": ("audio-asset-generator", "godot-dev-loop"),
-    "git-workflow": ("commit-helper", "commit-history-cleanup", "github-pr-review", "github-pr-publish"),
-    "planning": ("spec-interview",),
+    "git-workflow": (
+        "commit-helper", "commit-history-cleanup", "github-pr-review", "github-pr-publish", "review-gate",
+    ),
     "project-memory": ("handoff-memory", "project-chronicle", "project-docs"),
+    "experimental": ("audio-asset-generator", "godot-dev-loop"),
+    "legacy": ("minimal",),
 }
 
 
@@ -731,6 +716,8 @@ def validate_tui_group_manifest(errors: list[str]) -> None:
         fail(f"{TUI_GROUP_MANIFEST.relative_to(REPO_ROOT)} group names must be strings", errors)
         return
 
+    if set(TUI_SKILL_GROUPS.get("codex", ())) != set(CODEX_SKILL_NAMES):
+        fail("The Codex group must contain exactly the Codex-dependent workflows", errors)
     expected_groups = {
         group: {f"./skills/{name}" for name in names}
         for group, names in TUI_SKILL_GROUPS.items()
@@ -766,11 +753,6 @@ def validate_tui_group_manifest(errors: list[str]) -> None:
 
     if len(all_grouped_paths) != len(set(all_grouped_paths)):
         fail("TUI groups must not contain the same skill more than once", errors)
-    for relative_path in all_grouped_paths:
-        skill_dir = REPO_ROOT / relative_path.removeprefix("./")
-        if not (skill_dir / "SKILL.md").is_file():
-            fail(f"{relative_path} does not point to an installable skill", errors)
-
     grouped_names = {Path(path).name for path in all_grouped_paths}
     if grouped_names != set(INSTALLABLE_SKILL_NAMES):
         fail(
@@ -779,25 +761,22 @@ def validate_tui_group_manifest(errors: list[str]) -> None:
             errors,
         )
 
-    for group_name, group in groups.items():
-        for relative_path in group.get("skills", []):
-            openai_path = (
-                REPO_ROOT
-                / relative_path.removeprefix("./")
-                / "agents"
-                / "openai.yaml"
-            )
-            try:
-                openai = openai_path.read_text(encoding="utf-8")
-            except OSError as exc:
-                fail(f"{openai_path.relative_to(REPO_ROOT)} is missing: {exc}", errors)
-                continue
-            display_match = re.search(r'^  display_name: "([^"]+)"$', openai, re.MULTILINE)
-            display_name = display_match.group(1) if display_match else ""
-            if group_name == "codex" and not display_name.startswith("Codex · "):
-                fail(f"{relative_path} is Codex-grouped but lacks a Codex display prefix", errors)
-            if group_name != "codex" and display_name.startswith("Codex · "):
-                fail(f"{relative_path} is cross-agent but retains a Codex display prefix", errors)
+    for relative_path in all_grouped_paths:
+        skill_dir = REPO_ROOT / relative_path.removeprefix("./")
+        if not (skill_dir / "SKILL.md").is_file():
+            fail(f"{relative_path} does not point to an installable skill", errors)
+        openai_path = skill_dir / "agents" / "openai.yaml"
+        try:
+            openai = openai_path.read_text(encoding="utf-8")
+        except OSError as exc:
+            fail(f"{openai_path.relative_to(REPO_ROOT)} is missing: {exc}", errors)
+            continue
+        display_match = re.search(r'^  display_name: "([^"]+)"$', openai, re.MULTILINE)
+        display_name = display_match.group(1) if display_match else ""
+        if skill_dir.name in CODEX_SKILL_NAMES and not display_name.startswith("Codex · "):
+            fail(f"{relative_path} is Codex-grouped but lacks a Codex display prefix", errors)
+        if skill_dir.name in CROSS_AGENT_SKILL_NAMES and display_name.startswith("Codex · "):
+            fail(f"{relative_path} is cross-agent but retains a Codex display prefix", errors)
 
 
 def find_skill_validator(explicit: str | None = None) -> Path | None:

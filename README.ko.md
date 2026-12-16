@@ -2,7 +2,7 @@
 
 [English](README.md) | 한국어 | [빠른 시작](#빠른-시작) | [스킬 목록](#한눈에-보기) | [검증](#유지보수와-검증)
 
-요구사항 정리부터 PR 리뷰까지, 코딩 에이전트에게 자주 맡기는 작업을 모았습니다. **스킬 17개** 중 14개는 여러 에이전트에서 쓸 수 있고 3개는 Codex 전용입니다. 필요한 스킬만 골라 설치하세요.
+요구사항 정리부터 PR 리뷰까지, 코딩 에이전트에게 자주 맡기는 작업을 모았습니다. **스킬 17개** 모두 필요한 기능을 지원하는 에이전트에서 하나씩 설치해 쓸 수 있습니다.
 
 <p align="center">
   <img src="assets/skill-visuals/agent-skills-dino-hero.png" width="420" alt="">
@@ -46,13 +46,12 @@ npx skills add 17-sss/agent-skills --list
 
 스킬 이름을 누르면 복사해서 쓸 수 있는 예시로 이동합니다. 필요한 도구는 [스킬별 호환성 표(영문)](docs/skill-classification.md#audited-inventory)에서 확인하세요.
 
-- `Planning`: [`spec-interview`](#spec-interview)로 모호한 요구사항을 구체화합니다.
-- `Execution`: [`completion-loop`](#completion-loop)으로 승인한 작업을 구현하고 검증합니다.
+- `Planning`: [`spec-interview`](#spec-interview)로 모호한 요구사항을 구체화합니다. [`reviewed-plan`](#reviewed-plan)으로 구현 계획을 검토합니다.
+- `Execution`: [`completion-loop`](#completion-loop)으로 승인한 작업을 구현하고 검증합니다. [`milestone-runner`](#milestone-runner)로 단계별 진행 상황을 기록하고 이어서 작업합니다.
 - `Design`: [`design-loop`](#design-loop)로 실행 중인 화면을 개선하고, 기준 화면이 정해져 있다면 [`visual-match`](#visual-match)로 맞춥니다.
-- `Git Workflow`: 새 커밋은 [`commit-helper`](#commit-helper)로 만들고 기존 커밋은 [`commit-history-cleanup`](#commit-history-cleanup)으로 정리합니다. PR을 검토할 때는 [`github-pr-review`](#github-pr-review), 초안을 작성하거나 게시할 때는 [`github-pr-publish`](#github-pr-publish)를 씁니다.
+- `Git Workflow`: 새 커밋은 [`commit-helper`](#commit-helper)로 만들고 기존 커밋은 [`commit-history-cleanup`](#commit-history-cleanup)으로 정리합니다. PR을 검토할 때는 [`github-pr-review`](#github-pr-review), 초안을 작성하거나 게시할 때는 [`github-pr-publish`](#github-pr-publish)를 씁니다. [`review-gate`](#review-gate)로 PR 생성이나 병합 전에 위험을 점검합니다.
 - `Project Memory`: 다음에 이어 할 일은 [`handoff-memory`](#handoff-memory), 과거 결정의 배경은 [`project-chronicle`](#project-chronicle), 프로젝트 사용법은 [`project-docs`](#project-docs)로 정리합니다.
 - `Experimental`: [`audio-asset-generator`](#audio-asset-generator)로 제품에 쓸 소리를 만들고, [`godot-dev-loop`](#godot-dev-loop)로 Godot 게임을 다듬습니다. 두 스킬은 아직 검증 중이라 동작과 사용법이 달라질 수 있습니다.
-- `Codex`: [`reviewed-plan`](#reviewed-plan)으로 구현 계획을 검토하고, [`milestone-runner`](#milestone-runner)로 작업을 단계별로 이어가며, [`review-gate`](#review-gate)로 PR 생성이나 병합 전 위험을 점검합니다.
 - `Legacy`: 기존 요청에서 사용하던 [`minimal`](#minimal)을 계속 호출할 수 있습니다.
 
 ## 사용 원칙
@@ -79,6 +78,20 @@ $spec-interview
 요구사항 정리까지만 해줘.
 ```
 
+### reviewed-plan
+
+파일을 수정하지 않고 [구현 계획을 검토](skills/reviewed-plan/SKILL.md)합니다. Architect와 Critic이 같은 계획을 각자 읽기 전용 환경에서 차례로 검토합니다. 독립 검토가 불가능하면 `NOT APPROVED`로 멈춥니다. Codex에서는 `/plan $reviewed-plan`으로도 호출할 수 있습니다.
+
+사용 예시:
+
+```text
+$reviewed-plan
+서버 세션으로 옮길 계획을 세워줘.
+기존 클라이언트와 호환돼야 해.
+수정할 파일과 위험 요소, 롤백 방법,
+검증 절차를 포함해줘.
+```
+
 ### completion-loop
 
 승인한 계획이나 명확히 요청한 수정을 [구현부터 검증까지](skills/completion-loop/SKILL.md) 진행합니다. 유효한 테스트 결과는 재사용하고 변경의 영향을 받은 항목은 다시 확인합니다. 독립적인 읽기 전용 검토가 필요한데 실행할 수 없다면 해당 검토를 미완료로 남깁니다.
@@ -96,6 +109,19 @@ $completion-loop
 목표 추적 도구가 없어도 쓸 수 있습니다. 지원하는 Codex 모델에서 `/goal`을 입력하면 Persistent 모드가 켜집니다. 별도 Goal을 제공하는 환경도 있습니다.
 
 > `/goal Implement the approved plan within its scope and completion criteria. Use $completion-loop.`
+
+### milestone-runner
+
+[단계별 목표를 순서대로 실행](skills/milestone-runner/SKILL.md)하고 [상태 관리 도구](skills/milestone-runner/references/goal-state-cli.md)로 계획과 검증 이력을 `.agent-workflows/goals/` 아래에 저장합니다. `local` 모드에서는 중단 후 같은 계획을 직접 재개합니다. 환경에 따라 Persistent 모드나 별도 Goal도 쓸 수 있습니다. 어느 모드든 구현을 변경했다면 독립 리뷰가 필요합니다.
+
+사용 예시:
+
+```text
+$milestone-runner
+승인된 세션 이전 계획을 실행해줘.
+각 단계를 검증한 뒤 다음으로 넘어가고
+마지막에 전체 검증과 독립 리뷰를 해줘.
+```
 
 ### design-loop
 
@@ -177,6 +203,20 @@ after.png를 나란히 배치해줘.
 push, 업로드, PR 생성은 하지 마.
 ```
 
+### review-gate
+
+위험이 큰 변경을 [두 검토자가 병렬로 검토](skills/review-gate/SKILL.md)합니다. 서로 격리된 읽기 전용 환경에서 같은 자료로 동작과 아키텍처를 각각 확인합니다. 격리나 근거가 부족하면 `INCONCLUSIVE`로 판정합니다. Codex에서 일상적인 검토에는 native `/review`를 쓰세요.
+
+사용 예시:
+
+```text
+$review-gate
+세션 이전 변경을 병합하기 전에
+동작과 아키텍처를 따로 검토해줘.
+병합을 막는 문제를 알려주고
+작업 중인 파일은 수정하지 마.
+```
+
 ### handoff-memory
 
 [작업 상태를 기록하거나 이어서 진행](skills/handoff-memory/SKILL.md)합니다. 기본 문서는 저장소의 `docs/HANDOFF.md` 또는 워크스페이스의 `_memory/HANDOFF.md`입니다. 재개할 때는 다음 작업에 필요한 변경이 현재 작업 폴더에 실제로 있는지 확인합니다.
@@ -255,51 +295,6 @@ $minimal
 같은 검색어의 중복 요청을 막아줘.
 기존 캐시를 활용하고 요청 실패 후
 재시도하는 경우도 테스트해줘.
-```
-
-## Codex 특화 워크플로
-
-아래 세 스킬은 Codex에서 이름을 직접 지정해 호출하세요. 각 작업을 끝내려면 해당 스킬이 사용하는 Codex 전용 기능이 필요합니다.
-
-### reviewed-plan
-
-파일을 수정하지 않고 [구현 계획을 검토](skills/reviewed-plan/SKILL.md)합니다. Planner가 계획을 세우고 Architect와 Critic이 같은 버전을 차례로 독립 검토한 뒤 구현을 제안합니다.
-
-사용 예시:
-
-```text
-/plan $reviewed-plan
-서버 세션으로 옮길 계획을 세워줘.
-기존 클라이언트와 호환돼야 해.
-수정할 파일과 위험 요소, 롤백 방법,
-검증 절차를 포함해줘.
-```
-
-### milestone-runner
-
-Codex의 Persistent 모드 또는 별도 Goal로 [단계별 목표를 순서대로 실행](skills/milestone-runner/SKILL.md)합니다. [상태 관리 도구](skills/milestone-runner/references/goal-state-cli.md)가 `.agent-workflows/goals/` 아래에 계획과 검증 이력을 저장해 중단한 지점부터 이어갈 수 있습니다.
-
-사용 예시:
-
-```text
-$milestone-runner
-승인된 세션 이전 계획을 실행해줘.
-각 단계를 검증한 뒤 다음으로 넘어가고
-마지막에 전체 검증과 독립 리뷰를 해줘.
-```
-
-### review-gate
-
-위험이 큰 변경의 [동작과 아키텍처를 각각 독립적으로 검토](skills/review-gate/SKILL.md)합니다. 두 검토 모두 읽기 전용이며 근거가 부족하면 `INCONCLUSIVE`로 판정할 수 있습니다. 일상적인 검토에는 native `/review`를 사용하세요.
-
-사용 예시:
-
-```text
-$review-gate
-세션 이전 변경을 병합하기 전에
-동작과 아키텍처를 따로 검토해줘.
-병합을 막는 문제를 알려주고
-작업 중인 파일은 수정하지 마.
 ```
 
 ## 유지보수와 검증

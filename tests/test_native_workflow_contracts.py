@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 import ast
 import json
+import re
 import unittest
 
 
@@ -558,6 +559,21 @@ class NativeWorkflowContractTest(unittest.TestCase):
         self.assertIn("`~/.codex/skills/<skill-name>`", classification)
         self.assertIn("`CODEX_SKILL_NAMES`", classification)
 
+    def test_capability_table_matches_groups_and_invocation_policy(self):
+        manifest = json.loads(read(".claude-plugin/marketplace.json"))
+        rows = re.findall(
+            r"^\| ([\w ]+) \| \[`([\w-]+)`\]\(\.\./skills/\2/SKILL\.md\) \| (Explicit|Default) \|",
+            read("docs/skill-classification.md"), re.M,
+        )
+        expected = []
+        for group in manifest["plugins"]:
+            title = group["name"].replace("-", " ").title()
+            for path in group["skills"]:
+                ui = read(f"{path}/agents/openai.yaml")
+                policy = "Explicit" if "allow_implicit_invocation: false" in ui else "Default"
+                expected.append((title, Path(path).name, policy))
+        self.assertEqual(rows, expected)
+
     def test_checker_common_inventory_covers_every_installable_skill(self):
         checker_text = read("scripts/check-native-workflow-skills.py")
         checker_tree = ast.parse(checker_text)
@@ -610,42 +626,33 @@ class NativeWorkflowContractTest(unittest.TestCase):
         self.assertIn("do not pass an unsupported argument", review_adapters)
 
     def test_catalog_groups_every_skill_and_provides_copyable_usage(self):
-        common = (
-            "audio-asset-generator",
-            "design-loop",
-            "godot-dev-loop",
-            "spec-interview",
-            "minimal",
-            "completion-loop",
-            "visual-match",
-            "handoff-memory",
-            "project-chronicle",
-            "project-docs",
-            "github-pr-review",
-            "github-pr-publish",
-            "commit-helper",
-            "commit-history-cleanup",
-        )
-        codex_native = (
-            "reviewed-plan",
-            "milestone-runner",
-            "review-gate",
-        )
+        manifest = json.loads(read(".claude-plugin/marketplace.json"))
+        groups = {
+            group["name"].replace("-", " ").title(): [Path(path).name for path in group["skills"]]
+            for group in manifest["plugins"]
+        }
+        expected = [name for names in groups.values() for name in names]
         catalogs = (
-            ("README.md", "## Shared Skills", "## Codex-native Workflows", "Usage example:"),
-            ("README.ko.md", "## 공통 스킬", "## Codex 특화 워크플로", "사용 예시:"),
+            ("README.md", "## Shared Skills", "Usage example:"),
+            ("README.ko.md", "## 공통 스킬", "사용 예시:"),
         )
-        for path, common_heading, codex_heading, usage_label in catalogs:
+        for path, common_heading, usage_label in catalogs:
             readme = read(path)
-            self.assertLess(readme.index(common_heading), readme.index(codex_heading))
-            for name in common + codex_native:
-                heading = f"### {name}"
-                start = readme.index(heading)
-                end = readme.find("\n### ", start + len(heading))
-                section = readme[start:] if end == -1 else readme[start:end]
-                self.assertIn(usage_label, section, f"{path} {name} lacks a usage label")
-                self.assertIn("```text", section, f"{path} {name} lacks a text code block")
-                self.assertIn(f"${name}", section, f"{path} {name} example is not explicit")
+            with self.subTest(path=path):
+                self.assertNotIn("## Codex", readme)
+                overview, content = readme.split(common_heading)
+                group_rows = re.findall(r"^- `([^`]+)`: (.+)$", overview, re.M)
+                self.assertEqual([group for group, _ in group_rows], list(groups))
+                for group, row in group_rows:
+                    self.assertEqual(re.findall(r"\[`([\w-]+)`\]\(#\1\)", row), groups[group])
+                shared = content.split("\n## ", 1)[0]
+                sections = re.split(r"^### ([\w-]+)$", shared, flags=re.M)
+                self.assertEqual(sections[1::2], expected)
+                for name, section in zip(sections[1::2], sections[2::2]):
+                    self.assertIn(usage_label, section, f"{path} {name} lacks a usage label")
+                    examples = re.findall(r"```text\n(.*?)\n```", section, re.S)
+                    self.assertTrue(any(f"${name}" in example for example in examples),
+                                    f"{path} {name} lacks a copyable invocation")
 
     def test_readme_defaults_to_english_and_links_the_korean_catalog(self):
         english = read("README.md")
@@ -659,37 +666,17 @@ class NativeWorkflowContractTest(unittest.TestCase):
 
     def test_skills_tui_groups_by_purpose_and_status_preserve_runtime_dependency(self):
         manifest = json.loads(read(".claude-plugin/marketplace.json"))
-        codex_native = [
-            "reviewed-plan",
-            "review-gate",
-            "milestone-runner",
-        ]
-        common = {
-            "audio-asset-generator",
-            "design-loop",
-            "godot-dev-loop",
-            "spec-interview",
-            "completion-loop",
-            "visual-match",
-            "handoff-memory",
-            "project-chronicle",
-            "project-docs",
-            "github-pr-review",
-            "github-pr-publish",
-            "commit-helper",
-            "commit-history-cleanup",
-            "minimal",
-        }
-
         groups = {plugin["name"]: plugin for plugin in manifest["plugins"]}
         expected_groups = {
-            "codex": set(codex_native),
             "design": {"design-loop", "visual-match"},
-            "execution": {"completion-loop"},
+            "execution": {"completion-loop", "milestone-runner"},
             "legacy": {"minimal"},
             "experimental": {"audio-asset-generator", "godot-dev-loop"},
-            "git-workflow": {"commit-helper", "commit-history-cleanup", "github-pr-review", "github-pr-publish"},
-            "planning": {"spec-interview"},
+            "git-workflow": {
+                "commit-helper", "commit-history-cleanup", "github-pr-review", "github-pr-publish",
+                "review-gate",
+            },
+            "planning": {"spec-interview", "reviewed-plan"},
             "project-memory": {"handoff-memory", "project-chronicle", "project-docs"},
         }
         self.assertEqual(len(groups), len(manifest["plugins"]))
@@ -700,25 +687,18 @@ class NativeWorkflowContractTest(unittest.TestCase):
         grouped_names = [Path(path).name for group in groups.values() for path in group["skills"]]
         self.assertEqual(len(grouped_names), len(set(grouped_names)))
         self.assertEqual(set(grouped_names), {path.parent.name for path in SKILLS.glob("*/SKILL.md")})
-        codex_group = {Path(path).name for path in groups["codex"]["skills"]}
-        cross_agent_group = {
-            Path(path).name
-            for name, group in groups.items()
-            if name != "codex"
-            for path in group["skills"]
-        }
-        self.assertEqual(codex_group, set(codex_native))
-        self.assertEqual(cross_agent_group, common)
-        self.assertTrue(codex_group.isdisjoint(cross_agent_group))
         for group in groups.values():
             self.assertEqual(group["source"], "./")
             for path in group["skills"]:
                 self.assertTrue((REPO_ROOT / path / "SKILL.md").is_file())
 
-        for name in codex_group:
+        for name in grouped_names:
             ui = read(f"skills/{name}/agents/openai.yaml")
-            self.assertIn('display_name: "Codex · ', ui)
+            self.assertNotIn('display_name: "Codex · ', ui)
         for name in {
+            "reviewed-plan",
+            "milestone-runner",
+            "review-gate",
             "audio-asset-generator",
             "commit-history-cleanup",
             "spec-interview",
@@ -729,16 +709,8 @@ class NativeWorkflowContractTest(unittest.TestCase):
             "project-chronicle",
             "project-docs",
         }:
-            ui = read(f"skills/{name}/agents/openai.yaml")
             metadata = read(f"skills/{name}/metadata.json")
-            self.assertNotIn('display_name: "Codex · ', ui)
             self.assertIn("cross-agent", metadata.lower())
-
-        for readme_path in ("README.md", "README.ko.md"):
-            readme = read(readme_path)
-            for group_name in expected_groups:
-                title = group_name.replace("-", " ").title()
-                self.assertIn(f"`{title}`:", readme)
 
     def test_all_six_managed_workflows_are_explicit_and_runtime_independent(self):
         banned = (".omx", "tmux", "ask_codex", "ultrawork", "omx state")

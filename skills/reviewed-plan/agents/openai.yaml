@@ -1,5 +1,5 @@
 interface:
-  display_name: "Codex · Reviewed Plan"
+  display_name: "Reviewed Plan"
   short_description: "Build a reviewed implementation plan without editing code"
   default_prompt: "Use $reviewed-plan to draft an evidence-based plan and obtain sequential, read-only Architect and Critic reviews of the same revision. Flag any unresolved blockers and stop before implementation."
 policy:

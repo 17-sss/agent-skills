@@ -2,7 +2,7 @@
 
 English | [한국어](README.ko.md) | [Quick start](#quick-start) | [Skills](#at-a-glance) | [Checks](#maintenance-and-validation)
 
-Pick a workflow for your coding agent, from clarifying requirements to reviewing a pull request. Install just the skill you need. Of the **17 skills**, 14 work across compatible agents and 3 require Codex.
+Pick a workflow for your coding agent, from clarifying requirements to reviewing a pull request. Each of the **17 skills** works independently on agents that provide the tools it needs.
 
 <p align="center">
   <img src="assets/skill-visuals/agent-skills-dino-hero.png" width="420" alt="">
@@ -46,13 +46,12 @@ npx skills add 17-sss/agent-skills --list
 
 Choose a name to jump to a copyable prompt. The [compatibility table](docs/skill-classification.md#audited-inventory) lists the tools each skill needs.
 
-- `Planning`: [`spec-interview`](#spec-interview) turns an open question into requirements.
-- `Execution`: [`completion-loop`](#completion-loop) carries approved work through verification.
+- `Planning`: [`spec-interview`](#spec-interview) turns an open question into requirements. [`reviewed-plan`](#reviewed-plan) checks an implementation plan.
+- `Execution`: [`completion-loop`](#completion-loop) carries approved work through verification. [`milestone-runner`](#milestone-runner) runs work in resumable stages.
 - `Design`: [`design-loop`](#design-loop) improves a working UI. [`visual-match`](#visual-match) matches a specific reference.
-- `Git Workflow`: [`commit-helper`](#commit-helper) writes a new commit and [`commit-history-cleanup`](#commit-history-cleanup) reviews existing commits. Use [`github-pr-review`](#github-pr-review) to review a PR or [`github-pr-publish`](#github-pr-publish) to prepare or open one.
+- `Git Workflow`: [`commit-helper`](#commit-helper) writes a new commit and [`commit-history-cleanup`](#commit-history-cleanup) reviews existing commits. Use [`github-pr-review`](#github-pr-review) to review a PR or [`github-pr-publish`](#github-pr-publish) to prepare or open one. [`review-gate`](#review-gate) checks readiness before a PR or merge.
 - `Project Memory`: [`handoff-memory`](#handoff-memory) records where to resume, [`project-chronicle`](#project-chronicle) explains past decisions and [`project-docs`](#project-docs) teaches readers how to use the project.
 - `Experimental`: [`audio-asset-generator`](#audio-asset-generator) creates product audio. [`godot-dev-loop`](#godot-dev-loop) iterates on a Godot game. Both are still being validated and may change.
-- `Codex`: [`reviewed-plan`](#reviewed-plan) reviews a plan, [`milestone-runner`](#milestone-runner) runs work in resumable stages and [`review-gate`](#review-gate) checks readiness before a PR or merge.
 - `Legacy`: [`minimal`](#minimal) remains available for existing prompts.
 
 ## Usage Principles
@@ -79,6 +78,20 @@ Ask one question at a time.
 Stop at the requirements.
 ```
 
+### reviewed-plan
+
+[Plan without editing](skills/reviewed-plan/SKILL.md). The Architect and Critic review the same revision in sequence in separate read-only contexts. If either independent review is unavailable, the result is `NOT APPROVED`. Codex also supports `/plan $reviewed-plan`.
+
+Usage example:
+
+```text
+$reviewed-plan
+Plan a move to server sessions.
+Keep existing clients working.
+List affected files, risks, rollback
+and checks.
+```
+
 ### completion-loop
 
 [Implement and verify](skills/completion-loop/SKILL.md) an approved plan or a clearly requested fix. Reuse valid test results and rerun checks affected by changes. If the risk level requires an independent read-only reviewer and none is available, that review stays pending.
@@ -96,6 +109,20 @@ List open checks. Do not commit.
 Goal tracking is optional. On supported Codex models, `/goal` starts Persistent mode. Other hosts may expose a separate Goal.
 
 > `/goal Implement the approved plan within its scope and completion criteria. Use $completion-loop.`
+
+### milestone-runner
+
+[Run ordered milestones](skills/milestone-runner/SKILL.md). The [state helper](skills/milestone-runner/references/goal-state-cli.md) stores the plan and verification history under `.agent-workflows/goals/`. In `local` mode, resume the same plan manually after an interruption. Hosts may also provide Persistent mode or a separate Goal. Every mode requires independent review for implementation changes.
+
+Usage example:
+
+```text
+$milestone-runner
+Run the approved session migration.
+Verify each stage before moving on.
+Finish with a full check and
+an independent review.
+```
 
 ### design-loop
 
@@ -178,6 +205,20 @@ side by side in the mobile section.
 Do not push, upload or open a PR.
 ```
 
+### review-gate
+
+[Check a high-risk change](skills/review-gate/SKILL.md) with parallel correctness and architecture reviews of identical evidence. Each reviewer needs an isolated read-only context. Missing isolation or evidence yields `INCONCLUSIVE`. For routine feedback in Codex, use native `/review`.
+
+Usage example:
+
+```text
+$review-gate
+Review this migration before merge.
+Check correctness and architecture
+independently. Report blockers.
+Leave the working tree unchanged.
+```
+
 ### handoff-memory
 
 [Save or resume work](skills/handoff-memory/SKILL.md) in `docs/HANDOFF.md` for a repository or `_memory/HANDOFF.md` for a workspace by default. On resume, check that the current checkout contains the changes the next step depends on.
@@ -258,52 +299,6 @@ $minimal
 Deduplicate identical searches.
 Reuse the cache and test retries
 after a request fails.
-```
-
-## Codex-native Workflows
-
-Invoke these three skills explicitly in Codex. Each requires specific Codex capabilities to finish.
-
-### reviewed-plan
-
-[Plan without editing](skills/reviewed-plan/SKILL.md). The Planner prepares a proposal. The Architect and Critic independently review the same revision in sequence before implementation can be recommended.
-
-Usage example:
-
-```text
-/plan $reviewed-plan
-Plan a move to server sessions.
-Keep existing clients working.
-List affected files, risks, rollback
-and checks.
-```
-
-### milestone-runner
-
-[Run ordered milestones](skills/milestone-runner/SKILL.md) in Codex Persistent mode or with a separate Goal. The [state helper](skills/milestone-runner/references/goal-state-cli.md) stores the plan and verification history under `.agent-workflows/goals/` so work can resume after an interruption.
-
-Usage example:
-
-```text
-$milestone-runner
-Run the approved session migration.
-Verify each stage before moving on.
-Finish with a full check and
-an independent review.
-```
-
-### review-gate
-
-[Check a high-risk change](skills/review-gate/SKILL.md) with separate read-only reviews of correctness and architecture. Missing evidence can lead to `INCONCLUSIVE`. For a routine review, use native `/review`.
-
-Usage example:
-
-```text
-$review-gate
-Review this migration before merge.
-Check correctness and architecture
-independently. Report blockers.
-Leave the working tree unchanged.
 ```
 
 ## Maintenance and Validation

@@ -1,6 +1,6 @@
 # Goal state CLI reference
 
-Use `scripts/goal_state.py` to manage only the durable repository artifacts for `milestone-runner`. The helper does not call native Codex goal tools, edit implementation files, change `.gitignore`, install dependencies, or invoke another skill.
+Use the bundled [Python 3 helper](../scripts/goal_state.py) to manage only durable repository artifacts. It does not call host goal tools, edit implementation files, change `.gitignore`, install dependencies, or invoke another skill.
 
 Read [state-contract.md](state-contract.md) for every JSON input schema and finalization requirement.
 
@@ -24,7 +24,7 @@ The common success fields are:
 | --- | --- |
 | `path` | Absolute plan directory |
 | `slug` | Durable plan identifier |
-| `mode` | Fixed at initialization, `goal` (default and version 1) or `persistent` |
+| `mode` | Fixed at initialization. `goal` (default and version 1), `persistent` or `local` |
 | `status` | `active`, `blocked`, or `complete` |
 | `revision` | Monotonic value required by the next mutation |
 | `aggregate_goal` | Objective for a newly authorized native Goal. An existing goal can also match the stored plan objective exactly. |
@@ -44,7 +44,7 @@ python3 <skill-dir>/scripts/goal_state.py --repo-root <repo> <command> ...
 
 | Command | Mutation | Contract |
 | --- | --- | --- |
-| `init` | Yes | Create a new plan from `--spec` and `--mode goal` or `--mode persistent`. Refuse an existing slug |
+| `init` | Yes | Create a new plan from `--spec` and one of `--mode goal`, `--mode persistent` or `--mode local`. Refuse an existing slug |
 | `status` | Recovery only | Return the current revision and first eligible goal |
 | `validate` | Recovery only | Verify schema, slug binding, ledger chain, projection hash, brief, and pending transaction |
 | `start` | Yes | Start only the first non-terminal goal |
@@ -54,7 +54,7 @@ python3 <skill-dir>/scripts/goal_state.py --repo-root <repo> <command> ...
 | `replace` | Yes | Supersede pending or blocked work while preserving history |
 | `reorder` | Yes | Supply `--order` with every pending ID once and `--reason` |
 | `finalize --check-only` | Recovery only | Validate terminal work, revision and gate. Returns `quality_gate_valid` without completing the plan |
-| `finalize` | Yes | Require the gate in both modes and a completed native goal result only in `goal` mode |
+| `finalize` | Yes | Require the same gate in all three modes and a completed native goal result only in `goal` mode |
 
 Every mutation after `init` requires the revision returned by a fresh `status` call:
 
@@ -75,7 +75,7 @@ The CLI accepts UTF-8 JSON files:
 | `--evidence-file` | `checkpoint` | Completion evidence or blocker evidence matching `--status` |
 | `--goal-file` | `append`, `replace` | One new goal per file. Repeat for an atomic split with `replace` |
 | `--quality-gate-file` | `finalize` | Complete requirement and verification coverage plus conditional review |
-| `--goal-snapshot-file` | `finalize` | Required for `goal`. Save the successful `update_goal` result. Omit for `persistent` and `--check-only` |
+| `--goal-snapshot-file` | `finalize` | Required for `goal`. Save the successful host completion result. Omit for `persistent`, `local` and `--check-only` |
 
 The helper reads these inputs but never rewrites them.
 

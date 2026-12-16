@@ -459,7 +459,10 @@ class MilestoneRunnerStateTest(unittest.TestCase):
 
     def test_standalone_cli_accepts_the_documented_lifecycle(self):
         package = self.repo / "installed skill"
-        shutil.copytree(SCRIPT.parents[1], package, ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copytree(
+            SCRIPT.parents[1], package,
+            ignore=shutil.ignore_patterns("__pycache__", "agents", "metadata.json"),
+        )
         reference = (package / "references/state-contract.md").read_text(encoding="utf-8")
         spec, complete, blocked, gate = [
             self.write_json(f"example-{i}.json", json.loads(block))
@@ -471,32 +474,48 @@ class MilestoneRunnerStateTest(unittest.TestCase):
         def run(command, *args):
             result = subprocess.run(
                 [sys.executable, "-I", str(package / "scripts/goal_state.py"),
-                 "--repo-root", str(target), command, "--slug", "example", *args],
+                 "--repo-root", str(target), command, "--slug", mode, *args],
                 cwd=target, capture_output=True, text=True,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
             return json.loads(result.stdout)
 
-        run("init", "--mode", "persistent", "--spec", spec)
-        run("start", "--expected-revision", "1")
-        run("checkpoint", "--expected-revision", "2", "--goal-id", "G001",
-            "--status", "blocked", "--evidence-file", blocked)
-        run("resume", "--expected-revision", "3", "--goal-id", "G001", "--reason", "Fixture ready")
-        run("checkpoint", "--expected-revision", "4", "--goal-id", "G001",
-            "--status", "complete", "--evidence-file", complete)
-        args = ("--expected-revision", "5", "--quality-gate-file", gate)
-        self.assertTrue(run("finalize", *args, "--check-only")["quality_gate_valid"])
-        self.assertEqual(run("finalize", *args)["status"], "complete")
-        self.assertTrue(run("validate")["valid"])
+        for mode in ("persistent", "local"):
+            with self.subTest(mode=mode):
+                run("init", "--mode", mode, "--spec", spec)
+                run("start", "--expected-revision", "1")
+                run("checkpoint", "--expected-revision", "2", "--goal-id", "G001",
+                    "--status", "blocked", "--evidence-file", blocked)
+                package = package.rename(self.repo / f"new install {mode}")
+                resumed = run("status")
+                self.assertEqual((resumed["mode"], resumed["status"]), (mode, "blocked"))
+                run("resume", "--expected-revision", "3", "--goal-id", "G001",
+                    "--reason", "Fixture ready")
+                run("checkpoint", "--expected-revision", "4", "--goal-id", "G001",
+                    "--status", "complete", "--evidence-file", complete)
+                args = ("--expected-revision", "5", "--quality-gate-file", gate)
+                self.assertTrue(run("finalize", *args, "--check-only")["quality_gate_valid"])
+                self.assertEqual(run("finalize", *args)["status"], "complete")
+                self.assertTrue(run("validate")["valid"])
         self.assertFalse((package / ".agent-workflows").exists())
 
     def test_persistent_mode_uses_the_same_gate_without_a_goal_object(self):
+        self.assert_gate_without_native_goal("persistent")
+
+    def test_local_mode_uses_the_same_gate_without_a_goal_object(self):
+        self.assert_gate_without_native_goal("local")
+
+    def assert_gate_without_native_goal(self, mode):
         created = self.payload(
-            "init", "--slug", "migration", "--spec", str(self.spec_path), "--mode", "persistent"
+            "init", "--slug", "migration", "--spec", str(self.spec_path), "--mode", mode
         )
-        self.assertEqual(created["mode"], "persistent")
-        revision = self.complete_goal("G002", self.complete_goal("G001", 1))
+        self.assertEqual(created["mode"], mode)
         gate = self.write_json("gate.json", quality_gate())
+        revision = self.complete_goal("G001", 1)
+        early = self.run_cli("finalize", "--slug", "migration", "--expected-revision", str(revision),
+                             "--quality-gate-file", str(gate), "--check-only", check=False)
+        self.assertIn("non-terminal goals", early.stderr)
+        revision = self.complete_goal("G002", revision)
         args = ("finalize", "--slug", "migration", "--expected-revision", str(revision),
                 "--quality-gate-file", str(gate))
         ledger = Path(created["path"]) / "ledger.jsonl"
@@ -504,14 +523,23 @@ class MilestoneRunnerStateTest(unittest.TestCase):
         result = self.payload(*args, "--check-only")
         self.assertTrue(result["quality_gate_valid"])
         self.assertEqual(result["status"], "active")
-        self.assertEqual(result["mode"], "persistent")
-        self.assertIn("no native goal snapshot", self.run_cli(
+        self.assertEqual(result["mode"], mode)
+        self.assertIn(f"{mode} mode has no native goal snapshot", self.run_cli(
             *args, "--goal-snapshot-file", "unexpected.json", check=False
         ).stderr)
         invalid = quality_gate()
         invalid["review"]["status"] = "not_required"
         self.write_json("gate.json", invalid)
         self.assertIn("review status must be passed", self.run_cli(*args, check=False).stderr)
+        for field, expected in (
+            ("requirements", "does not prove required requirements"),
+            ("verification", "does not cover required verification"),
+        ):
+            invalid = quality_gate()
+            invalid[field].pop()
+            self.write_json("gate.json", invalid)
+            for extra in ((), ("--check-only",)):
+                self.assertIn(expected, self.run_cli(*args, *extra, check=False).stderr)
         self.assertEqual(ledger.read_bytes(), before)
         self.write_json("gate.json", quality_gate())
         self.assertEqual(self.payload(*args)["status"], "complete")

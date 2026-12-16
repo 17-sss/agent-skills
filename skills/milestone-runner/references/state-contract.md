@@ -1,6 +1,6 @@
 # Durable state contract
 
-`milestone-runner` is the only writer of its plan state. Keep state inside the target repository so a later Codex task can resume from reviewable artifacts without depending on a global installation directory.
+Only the parent task writes plan state. Keep it in the target repository so a later task can resume with a standalone copy of this package and the capabilities required by the recorded mode.
 
 ## Directory
 
@@ -31,7 +31,15 @@ The helper never edits `.gitignore`. Whether the target repository tracks these 
 
 ## Initialization input
 
-Use `init --mode persistent` only in confirmed Persistent mode without a separate goal. `--mode goal` is the default and requires the native completion result. Version 2 binds `mode` to the creation event. Version 1 plans retain their original schema, hashes and native completion requirement. The helper cannot detect or change the host mode.
+Choose the mode explicitly for new plans. The helper cannot detect or change the host mode.
+
+| Mode | Host contract |
+| --- | --- |
+| `--mode goal` | CLI default for existing callers. Requires an exact native objective and a successful completion result. |
+| `--mode persistent` | Confirmed host continuation without a separate goal. No native snapshot. |
+| `--mode local` | Continue within this invocation. Later sessions resume manually with `status` and the same slug. No native snapshot or automatic restart. |
+
+Version 2 binds `mode` to the creation event. Version 1 plans retain their original schema, hashes and native completion requirement. If the installed helper does not recognize a plan's mode, preserve the files and use a compatible version. Never change the stored mode.
 
 Pass a UTF-8 JSON object to `init --spec`.
 
@@ -100,6 +108,12 @@ Pass this shape to `checkpoint --status blocked --evidence-file`:
 
 A failing check, uncertainty, or slow progress is not automatically a blocker. Exhaust safe in-scope alternatives first.
 
+## Independent review
+
+For implementation changes use a fresh reviewer with only the frozen evidence and no author conversation, further delegation, workspace writes or external mutations. Verify actual tool, shell and connector permissions. In Codex use a read-only parent or a separate read-only run because subagents inherit the parent sandbox. A prompt alone is insufficient.
+
+Bind the verdict to the reviewed candidate, including file types, modes, symlink targets and content of relevant tracked and untracked files. Recheck this fingerprint before finalizing. Exclude bookkeeping changes only. Discard stale evidence and repeat affected checks and review on drift. The helper validates recorded evidence, but only the operator can verify that the checks and isolated review actually ran.
+
 ## Final quality gate
 
 Use this shape for `finalize --quality-gate-file`. Add `--check-only` to validate the local gate before any native completion.
@@ -149,7 +163,7 @@ Use this shape for `finalize --quality-gate-file`. Add `--check-only` to validat
   ],
   "review": {
     "status": "passed",
-    "evidence": "Independent read-only Codex review found no blocking issue."
+    "evidence": "An independent read-only review of the verified candidate found no blocking issue."
   },
   "residual_risks": []
 }
@@ -159,14 +173,14 @@ Use each durable requirement's exact text as its `requirement`: the plan objecti
 
 Set `implementation_changed` to `true` when implementation artifacts changed; its review must then be `passed`. Set it to `false` for a non-implementation workflow and use review status `not_required` with a concrete explanation. Every listed requirement must be `proved` and every verification item must be `passed`.
 
-For `persistent`, finalize without a snapshot. For `goal`, save the completed goal object returned by the successful `update_goal` call before making another goal query. A later `get_goal` may return no active goal after completion. The helper accepts either one direct goal object or one top-level `goal` object, rejects ambiguous nested candidates, and requires status `complete` with an objective matching either the stored objective or the generated aggregate goal exactly. Neither snapshot field is trimmed.
+For `local` and `persistent`, finalize without a snapshot. For `goal`, save the host's actual completed goal object (in Codex, the successful `update_goal` result) before making another goal query. A later `get_goal` may return no active goal. The helper accepts either one direct goal object or one top-level `goal` object, rejects ambiguous nested candidates, and requires status `complete` with an objective matching either the stored objective or the generated aggregate goal exactly. Neither snapshot field is trimmed. A cleared objective, a command name or a self-authored status cannot serve as completion proof.
 
 ## Commands
 
 Run every command with `--repo-root <repo>`. Mutations after initialization require the current revision from `status`. See [goal-state-cli.md](goal-state-cli.md) for output fields, exit behavior, recovery semantics, platform boundaries, and troubleshooting.
 
 ```text
-goal_state.py --repo-root <repo> init --slug <slug> --mode goal|persistent --spec <file>
+goal_state.py --repo-root <repo> init --slug <slug> --mode <goal|persistent|local> --spec <file>
 goal_state.py --repo-root <repo> status --slug <slug>
 goal_state.py --repo-root <repo> validate --slug <slug>
 goal_state.py --repo-root <repo> start --slug <slug> --expected-revision <n> [--goal-id G001]

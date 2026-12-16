@@ -27,7 +27,7 @@ STATE_DIRECTORY = ".agent-workflows"
 TRANSACTION_FILE = ".pending-transaction.json"
 TRANSACTION_VERSION = 1
 PLAN_VERSION = 2
-MODES = ("goal", "persistent")
+MODES = ("goal", "persistent", "local")
 SLUG_PATTERN = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 GOAL_ID_PATTERN = re.compile(r"G[0-9]{3,}")
 GOAL_STATUSES = {"pending", "in_progress", "complete", "blocked", "superseded"}
@@ -902,7 +902,7 @@ def validate_quality_gate(raw: Any, plan: dict[str, Any] | None = None) -> dict[
     }
 
 
-def completed_goal_snapshot(raw: Any) -> dict[str, Any]:
+def completed_goal_snapshot(raw: Any, plan: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(raw, dict):
         raise StateError("goal snapshot must be an object")
     candidates = []
@@ -922,6 +922,10 @@ def completed_goal_snapshot(raw: Any) -> dict[str, Any]:
     if len(valid) != 1:
         raise StateError("goal snapshot must contain exactly one explicit goal object")
     # Native identifiers and status must match exactly, without input normalization.
+    if valid[0]["status"] != "complete":
+        raise StateError("native goal snapshot status must be complete")
+    if valid[0]["objective"] not in {plan["objective"], plan["aggregate_goal"]}:
+        raise StateError("native goal snapshot objective does not match this plan")
     return {key: valid[0][key] for key in ("objective", "status")}
 
 
@@ -1224,19 +1228,15 @@ def command_finalize(repo_root: Path, args: argparse.Namespace) -> dict[str, Any
         if args.check_only:
             return {**status_payload(directory, plan), "quality_gate_valid": True}
         details = {"quality_gate": gate}
-        if plan_mode(plan) == "goal":
+        mode = plan_mode(plan)
+        if mode == "goal":
             if args.goal_snapshot_file is None:
                 raise StateError("goal mode requires --goal-snapshot-file")
-            snapshot = completed_goal_snapshot(
-                load_json(Path(args.goal_snapshot_file), "completed goal snapshot")
+            details["native_goal"] = completed_goal_snapshot(
+                load_json(Path(args.goal_snapshot_file), "completed goal snapshot"), plan
             )
-            if snapshot["status"] != "complete":
-                raise StateError("native goal snapshot status must be complete")
-            if snapshot["objective"] not in {plan["objective"], plan["aggregate_goal"]}:
-                raise StateError("native goal snapshot objective does not match this plan")
-            details["native_goal"] = snapshot
         elif args.goal_snapshot_file is not None:
-            raise StateError("persistent mode has no native goal snapshot")
+            raise StateError(f"{mode} mode has no native goal snapshot")
         plan["status"] = "complete"
         plan["final_gate"] = gate
         write_mutation(
@@ -1259,7 +1259,11 @@ def build_parser() -> argparse.ArgumentParser:
     init = subparsers.add_parser("init", help="Create a new durable goal plan")
     init.add_argument("--slug", required=True)
     init.add_argument("--spec", required=True)
-    init.add_argument("--mode", choices=MODES, default="goal")
+    init.add_argument(
+        "--mode", choices=MODES, default="goal",
+        help="Fixed for this plan: goal requires a native snapshot (default), "
+             "persistent requires confirmed host continuation, local resumes manually",
+    )
     init.set_defaults(handler=command_init)
 
     for name, handler in (("status", command_status), ("validate", command_validate)):

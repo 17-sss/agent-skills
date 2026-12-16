@@ -19,9 +19,9 @@ Only the parent task writes plan state. Keep it in the target repository so a la
 - `<slug>` must be lowercase kebab-case and at most 64 characters.
 - `goals/.init.lock` serializes descriptor-relative, no-overwrite plan publication.
 - Initialization publishes a completed temporary plan with the platform's atomic no-replace directory primitive. If that primitive is unavailable, it stops without publishing state.
-- `brief.md` is the stable human-readable objective and constraints.
+- `brief.md` presents the objective and constraints. Only the Markdown comparison normalizes line endings. Use the exact objective in `goals.json` for native completion proof.
 - `goals.json` is the current plan projection and contains a monotonic `revision`.
-- `ledger.jsonl` is an append-only logical audit trail. Every event contains the prior event hash.
+- `ledger.jsonl` is an append-only logical audit trail. Every event contains the prior event hash. Read one JSON object per physical line. Older records may contain literal Unicode line separators inside strings. The helper reads both literal and escaped forms without changing event hashes.
 - `.state.lock` serializes local mutations where the platform supports file locking.
 - `.pending-transaction.json` makes an interrupted two-file mutation recoverable. The next locked command proves that it is the immediate successor of the current plan and ledger (or the identical already-written projection) before rolling it forward.
 - Do not put mutable workflow state under `.codex/`, a skill installation directory, or a user-global directory.

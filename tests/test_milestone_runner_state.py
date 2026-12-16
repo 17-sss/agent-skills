@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -184,6 +185,67 @@ class MilestoneRunnerStateTest(unittest.TestCase):
         self.assertTrue((plan_dir / "ledger.jsonl").is_file())
         self.assertFalse((self.repo / ".omx").exists())
         self.assertIn(".agent-workflows/goals/migration", result["aggregate_goal"])
+
+    def test_brief_line_endings_do_not_change_the_stored_objective_or_proof(self):
+        spec = initial_spec()
+        spec.update(objective="첫 줄\r\n둘째 줄", constraints=["기존\r동작"], verification=["검증\r\n통과"])
+        self.spec_path = self.write_json("spec.json", spec)
+        directory = Path(self.initialize()["path"])
+        self.payload("status", "--slug", "migration")
+        plan = json.loads((directory / "goals.json").read_text())
+        self.assertEqual(plan["objective"], spec["objective"])
+        self.assertEqual(plan["constraints"], spec["constraints"])
+        self.assertEqual(plan["global_verification"], spec["verification"])
+        brief = directory / "brief.md"
+        brief.write_bytes(brief.read_text().replace("\n", "\r\n").encode())
+        self.payload("validate", "--slug", "migration")
+        with self.assertRaisesRegex(state_helper.StateError, "objective does not match"):
+            state_helper.completed_goal_snapshot({"objective": "첫 줄\n둘째 줄", "status": "complete"}, plan)
+
+    def test_unicode_checkpoint_survives_resume_and_pending_recovery(self):
+        directory = Path(self.initialize()["path"])
+        self.payload("start", "--slug", "migration", "--expected-revision", "1")
+        plan = directory / "goals.json"
+        ledger = directory / "ledger.jsonl"
+        previous_plan = plan.read_bytes()
+        summary = "회귀\u2028테스트\u2029결과\u0085통과\r\n완료"
+        evidence = self.write_json("done.json", {**completion_evidence(), "summary": summary})
+        self.payload("checkpoint", "--slug", "migration", "--expected-revision", "2",
+                     "--goal-id", "G001", "--status", "complete", "--evidence-file", str(evidence))
+        self.assertEqual(self.payload("status", "--slug", "migration")["revision"], 3)
+        entries = [json.loads(line) for line in ledger.read_text().splitlines()]
+        self.assertEqual(entries[-1]["details"]["summary"], summary)
+
+        # Older helpers wrote these Unicode characters literally inside each record.
+        original = "".join(json.dumps(item, ensure_ascii=False, sort_keys=True) + "\n" for item in entries)
+        ledger.write_bytes(original.encode())
+        self.assertEqual(self.payload("validate", "--slug", "migration")["ledger_events"], 3)
+        self.assertEqual(ledger.read_bytes(), original.encode())
+        pending = directory / ".pending-transaction.json"
+        pending.write_text(json.dumps({"schema_version": 1, "plan": json.loads(plan.read_text()),
+                                       "ledger": entries}))
+        plan.write_bytes(previous_plan)
+        self.assertEqual(self.payload("status", "--slug", "migration")["current_goal"]["id"], "G002")
+        self.assertFalse(pending.exists())
+        self.assertEqual([json.loads(line) for line in ledger.read_text().splitlines()], entries)
+        self.complete_goal("G002", 3)
+        self.assertEqual(self.payload("validate", "--slug", "migration")["ledger_events"], 5)
+
+    def test_ledger_rejects_physical_blank_lines(self):
+        ledger = Path(self.initialize()["path"]) / "ledger.jsonl"
+        ledger.write_bytes(ledger.read_bytes() + b"\r\n")
+        result = self.run_cli("validate", "--slug", "migration", check=False)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("ledger line 2 is empty", result.stderr)
+
+    def test_cli_returns_utf8_json_even_with_ascii_stdout(self):
+        spec = initial_spec()
+        spec["goals"][0]["title"] = "검증할 목표"
+        self.spec_path = self.write_json("spec.json", spec)
+        with patch.dict(os.environ, PYTHONIOENCODING="ascii"):
+            created = self.initialize()
+            self.assertEqual(created["current_goal"]["title"], "검증할 목표")
+            self.assertEqual(created, self.payload("status", "--slug", "migration"))
 
     def test_sequential_execution_and_revision_guard(self):
         self.initialize()

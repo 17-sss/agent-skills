@@ -9,6 +9,7 @@ import ctypes
 from datetime import datetime, timezone
 import errno
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -341,7 +342,7 @@ def aggregate_goal(slug: str) -> str:
 def render_brief(spec: dict[str, Any], slug: str) -> str:
     constraints = "\n".join(f"- {item}" for item in spec["constraints"]) or "- None recorded."
     verification = "\n".join(f"- {item}" for item in spec["verification"])
-    return (
+    brief = (
         f"# Goal plan: {slug}\n\n"
         f"## Objective\n\n{spec['objective']}\n\n"
         f"## Constraints\n\n{constraints}\n\n"
@@ -350,6 +351,8 @@ def render_brief(spec: dict[str, Any], slug: str) -> str:
         f"- Plan: `{STATE_DIRECTORY}/goals/{slug}/goals.json`\n"
         f"- Ledger: `{STATE_DIRECTORY}/goals/{slug}/ledger.jsonl`\n"
     )
+    # Match text-mode reads of the Markdown without changing the hashed plan.
+    return brief.replace("\r\n", "\n").replace("\r", "\n")
 
 
 def event_hash(event_without_hash: dict[str, Any]) -> str:
@@ -381,8 +384,15 @@ def build_event(
     return event
 
 
+def serialize_ledger(entries: list[dict[str, Any]]) -> str:
+    # Keep Unicode readable while protecting clients that use str.splitlines().
+    text = "".join(json.dumps(item, ensure_ascii=False, sort_keys=True) + "\n" for item in entries)
+    return text.translate({0x85: r"\u0085", 0x2028: r"\u2028", 0x2029: r"\u2029"})
+
+
 def parse_ledger(content: str) -> list[dict[str, Any]]:
-    lines = content.splitlines()
+    # Older ledgers may contain literal Unicode separators inside JSON strings.
+    lines = io.StringIO(content, newline=None)
     entries: list[dict[str, Any]] = []
     for index, line in enumerate(lines, start=1):
         if not line.strip():
@@ -631,9 +641,7 @@ def recover_pending_transaction(directory: Path, directory_fd: int, expected_slu
     ledger = transaction["ledger"]
     if not isinstance(ledger, list):
         raise StateError("pending transaction ledger must be a list")
-    ledger_text = "".join(
-        json.dumps(item, ensure_ascii=False, sort_keys=True) + "\n" for item in ledger
-    )
+    ledger_text = serialize_ledger(ledger)
     entries = parse_ledger(ledger_text)
     validate_projection(plan, entries)
     if len(entries) < 2:
@@ -697,9 +705,7 @@ def write_mutation(
         timestamp,
     )
     entries = [*entries, event]
-    ledger_text = "".join(
-        json.dumps(item, ensure_ascii=False, sort_keys=True) + "\n" for item in entries
-    )
+    ledger_text = serialize_ledger(entries)
     transaction = {
         "schema_version": TRANSACTION_VERSION,
         "plan": plan,
@@ -998,11 +1004,7 @@ def command_init(repo_root: Path, args: argparse.Namespace) -> dict[str, Any]:
         try:
             atomic_write_text_at(temporary_fd, "brief.md", render_brief(spec, args.slug))
             atomic_write_text_at(temporary_fd, "goals.json", json_text(plan))
-            atomic_write_text_at(
-                temporary_fd,
-                "ledger.jsonl",
-                json.dumps(initial_event, ensure_ascii=False, sort_keys=True) + "\n",
-            )
+            atomic_write_text_at(temporary_fd, "ledger.jsonl", serialize_ledger([initial_event]))
             lock_fd = os.open(
                 ".state.lock",
                 os.O_RDWR | os.O_CREAT | os.O_EXCL | no_follow,
@@ -1344,7 +1346,8 @@ def main() -> int:
         payload = args.handler(repo_root, args)
     except StateError as exc:
         parser.exit(2, f"ERROR: {exc}\n")
-    print(json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True))
+    # A restricted host locale must not turn a committed mutation into a CLI failure.
+    sys.stdout.buffer.write(json_text(payload).encode("utf-8"))
     return 0
 
 

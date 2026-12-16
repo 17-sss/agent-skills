@@ -1,6 +1,6 @@
 {
   "name": "milestone-runner",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "organization": "17-sss",
   "date": "December 2026",
   "abstract": "Cross-agent execution of sequential milestones with repository checkpoints. Manual resume, confirmed host continuation and native goal tracking share verification and independent review requirements. Only native goals require host completion proof.",

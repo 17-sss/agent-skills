@@ -213,9 +213,11 @@ KOREAN_README = REPO_ROOT / "README.ko.md"
 TUI_GROUP_MANIFEST = REPO_ROOT / ".claude-plugin" / "marketplace.json"
 ALLOWED_REFERENCE_HOSTS = {
     "cli.github.com",
+    "code.claude.com",
     "developers.openai.com",
     "docs.github.com",
     "docs.godotengine.org",
+    "geminicli.com",
     "git-scm.com",
     "github.com",
     "learn.chatgpt.com",

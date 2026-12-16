@@ -11,7 +11,7 @@ Provide each role with:
 - concrete file, symbol, and test evidence
 - a task-local revision ID for the exact requirements, constraints, draft, step order and acceptance checks. Reuse a frozen copy in memory or a digest of the same inputs. No project file is required
 - prior verdicts and findings relevant to that role, including Architect acceptance for the Critic
-- proof of a tool-enforced Codex `read-only` sandbox, not only a prose contract
+- evidence of the effective read-only boundary for that reviewer
 
 Do not ask a role to edit files, run formatters or generators, install dependencies, or begin implementation.
 
@@ -28,7 +28,7 @@ Produce:
 - risk, rollback, and verification strategy
 - explicit assumptions and unresolved decisions
 
-Do not force a fixed number of steps. For one viable approach, explain why the alternatives fail the task constraints.
+Do not force a fixed number of steps. For one viable approach, explain why the alternatives fail the task constraints. When revising, carry forward the current plan, decisions and outstanding findings. Show how each blocker was addressed. A fresh Planner can work from this record without the author's conversation.
 
 ## Architect
 
@@ -71,7 +71,10 @@ Attach each finding to a concrete revision, missing evidence or user decision. S
 
 ## Workspace integrity
 
-Native subagents inherit the parent permission mode. Before either independent gate, confirm that the child effective sandbox is read-only or use a separate native Codex execution explicitly configured read-only. If this cannot be enforced, the gate is unavailable and the plan is `NOT APPROVED`. Do not treat a custom-agent default as sufficient when a live parent permission override can supersede it.
+Before each gate check the actual permissions and context of the new reviewer. Give it only the frozen inputs for its role. Do not fork a conversation containing the author's reasoning. The Critic receives the Architect's acceptance for the reviewed revision. Neither reviewer receives a desired outcome.
+
+- A host can supply a fresh reviewer with only read tools, or a separate process restricted to the evidence. Prevent workspace writes, external mutations and further delegation. Check shell access, automatic actions, inherited tools and connectors. A mode name or the absence of an edit tool alone proves nothing.
+- In Codex, subagents inherit the parent's sandbox. Use a read-only parent or a separate read-only run. In hosts with per-reviewer tool lists, verify what the reviewer actually receives after inheritance. If a boundary is missing or uncertain, stop with `NOT APPROVED`.
 
 Capture one deterministic content fingerprint at the start. Compare against that baseline before and after each gate and before the final response. Include all of the following.
 

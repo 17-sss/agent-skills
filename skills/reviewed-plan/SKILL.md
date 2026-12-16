@@ -1,15 +1,15 @@
 ---
 name: reviewed-plan
-description: Draft a read-only implementation plan with sequential, independent Codex Architect and Critic reviews. Use for consensus planning, architecture or high-risk changes, or an approved handoff before implementation.
+description: Use when the user requests consensus planning or a reviewed implementation plan for architecture, high-risk changes or a handoff. Stay read-only. Approval requires fresh, isolated Architect and Critic reviews in sequence.
 ---
 
 # Reviewed Plan
 
-Recommended invocation: `/plan $reviewed-plan <task>`. Stay read-only. Do not edit project files, generate artifacts, format, install or implement.
+Stay read-only. Do not edit project files, generate artifacts, format, install or implement. Use the host's planning surface if available (in Codex, `/plan $reviewed-plan <task>`). No planning command or companion skill is required.
 
 ## Preflight
 
-Require fresh native Codex reviewers for Architect and Critic. A read-only prompt is insufficient. Check the effective sandbox before preparing reviews. Use subagents only under a read-only parent or a separate native Codex run explicitly enforced as `read-only`. Disable mutating tools and connector actions. Reviewers may not start other workflows or delegate recursively. Never simulate an independent verdict.
+Require two fresh, independent reviewers. Use isolated subagents or separate sessions with tool-enforced read-only access. Before preparing reviews, verify the [effective permissions and inputs](references/review-contracts.md#workspace-integrity) for each role. A read-only prompt is insufficient. Reviewers may not start other workflows or delegate recursively. Never simulate an independent verdict or reuse the author's context.
 
 If isolation is unavailable, a gate fails or returns no evidence, stop with `NOT APPROVED`. Name the missing gate and return any provisional plan already available. Do not spend review rounds on a missing capability.
 
@@ -47,4 +47,4 @@ Use only the current task's available-skill inventory and the advertised runtime
 | Multiple ordered, independently verifiable, restartable stages | `$milestone-runner` |
 | One coherent outcome with concrete acceptance and verification criteria | `$completion-loop` |
 
-Do not substitute a weaker route merely because the best fit is unavailable. A missing `$milestone-runner` permits `$completion-loop` only when the plan can safely execute as one goal. Render the suggestion as a copyable invocation and stop before implementation.
+Do not substitute a weaker route merely because the best fit is unavailable. A missing `$milestone-runner` permits `$completion-loop` only when the plan can safely execute as one goal. Render a copyable invocation in the current agent's supported syntax and stop before implementation.

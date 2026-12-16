@@ -202,6 +202,72 @@ class MilestoneRunnerStateTest(unittest.TestCase):
         with self.assertRaisesRegex(state_helper.StateError, "objective does not match"):
             state_helper.completed_goal_snapshot({"objective": "첫 줄\n둘째 줄", "status": "complete"}, plan)
 
+    def test_native_objective_keeps_outer_whitespace_through_gate_and_resume(self):
+        objective = " \t첫 줄\r\n둘째 줄\u2028끝 \n"
+        self.spec_path = self.write_json("spec.json", {**initial_spec(), "objective": objective})
+        directory = Path(self.initialize()["path"])
+        plan = directory / "goals.json"
+        ledger = directory / "ledger.jsonl"
+        self.assertEqual(json.loads(plan.read_text())["objective"], objective)
+        revision = self.complete_goal("G002", self.complete_goal("G001", 1))
+        before = plan.read_bytes(), ledger.read_bytes()
+        gate = quality_gate()
+        gate["requirements"][0]["requirement"] = objective.strip()
+        gate_path = self.write_json("gate.json", gate)
+        args = ("finalize", "--slug", "migration", "--expected-revision", str(revision),
+                "--quality-gate-file", str(gate_path))
+        rejected = self.run_cli(*args, "--check-only", check=False)
+        self.assertEqual(rejected.returncode, 2)
+        self.assertIn("does not prove required requirements", rejected.stderr)
+        gate["requirements"][0]["requirement"] = objective
+        self.write_json("gate.json", gate)
+        self.assertTrue(self.payload(*args, "--check-only")["quality_gate_valid"])
+        for mismatch in (objective.lstrip(), objective.rstrip(), objective.replace("\r\n", "\n")):
+            snapshot = self.write_json("goal.json", {"objective": mismatch, "status": "complete"})
+            rejected = self.run_cli(*args, "--goal-snapshot-file", str(snapshot), check=False)
+            self.assertEqual(rejected.returncode, 2)
+            self.assertIn("objective does not match", rejected.stderr)
+        self.assertEqual((plan.read_bytes(), ledger.read_bytes()), before)
+
+        proof = {"objective": objective, "status": "complete"}
+        snapshot = self.write_json("goal.json", proof)
+        self.assertEqual(self.payload(*args, "--goal-snapshot-file", str(snapshot))["status"], "complete")
+        self.payload("validate", "--slug", "migration")
+        stored = json.loads(plan.read_text())
+        self.assertEqual(stored["final_gate"]["requirements"][0]["requirement"], objective)
+        self.assertEqual(json.loads(ledger.read_text().splitlines()[-1])["details"]["native_goal"], proof)
+
+    def test_blank_objective_and_inexact_gate_coverage_are_rejected(self):
+        with self.assertRaisesRegex(state_helper.StateError, "objective must be a non-empty string"):
+            state_helper.normalize_spec({**initial_spec(), "objective": " \t\r\n\u3000"})
+        directory = Path(self.initialize()["path"])
+        plan = json.loads((directory / "goals.json").read_text())
+        gate = quality_gate()
+        gate["requirements"][0]["requirement"] += " "
+        with self.assertRaisesRegex(state_helper.StateError, "does not prove required requirements"):
+            state_helper.validate_quality_gate(gate, plan)
+
+    def test_padding_cannot_duplicate_proof_or_merge_distinct_requirements(self):
+        spec = initial_spec()
+        objective = spec["objective"]
+        spec["objective"] = f" {objective}\n"
+        self.spec_path = self.write_json("spec.json", spec)
+        directory = Path(self.initialize()["path"])
+        plan = json.loads((directory / "goals.json").read_text())
+        gate = quality_gate()
+        gate["requirements"][0]["requirement"] = plan["objective"]
+        for label in (objective, plan["objective"], " " + plan["constraints"][0]):
+            with self.subTest(duplicate=label):
+                duplicate = {**gate["requirements"][0], "requirement": label}
+                repeated = {**gate, "requirements": [*gate["requirements"], duplicate]}
+                with self.assertRaisesRegex(state_helper.StateError, "must not contain duplicates"):
+                    state_helper.validate_quality_gate(repeated, plan)
+        plan["constraints"].append(objective)
+        with self.assertRaisesRegex(state_helper.StateError, "does not prove required requirements"):
+            state_helper.validate_quality_gate(gate, plan)
+        gate["requirements"].append({**gate["requirements"][0], "requirement": objective})
+        self.assertEqual(state_helper.validate_quality_gate(gate, plan), gate)
+
     def test_unicode_checkpoint_survives_resume_and_pending_recovery(self):
         directory = Path(self.initialize()["path"])
         self.payload("start", "--slug", "migration", "--expected-revision", "1")

@@ -47,10 +47,10 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
-def require_string(value: Any, label: str) -> str:
+def require_string(value: Any, label: str, *, verbatim: bool = False) -> str:
     if not isinstance(value, str) or not value.strip():
         raise StateError(f"{label} must be a non-empty string")
-    return value.strip()
+    return value if verbatim else value.strip()
 
 
 def require_string_list(value: Any, label: str, *, allow_empty: bool = False) -> list[str]:
@@ -323,7 +323,7 @@ def normalize_spec(raw: Any) -> dict[str, Any]:
     if len(ids) != len(set(ids)):
         raise StateError("goal IDs must be unique")
     return {
-        "objective": require_string(raw["objective"], "objective"),
+        "objective": require_string(raw["objective"], "objective", verbatim=True),
         "constraints": require_string_list(raw["constraints"], "constraints", allow_empty=True),
         "verification": require_string_list(raw["verification"], "verification"),
         "goals": goals,
@@ -826,6 +826,7 @@ def validate_quality_gate(raw: Any, plan: dict[str, Any] | None = None) -> dict[
     if not isinstance(requirements, list) or not requirements:
         raise StateError("quality gate requirements must be a non-empty list")
     normalized_requirements = []
+    objective_key = plan["objective"].strip() if plan is not None else None
     for index, item in enumerate(requirements):
         if not isinstance(item, dict) or set(item) != {"requirement", "status", "evidence"}:
             raise StateError(
@@ -834,6 +835,9 @@ def validate_quality_gate(raw: Any, plan: dict[str, Any] | None = None) -> dict[
         requirement = require_string(
             item["requirement"], f"requirements[{index}].requirement"
         )
+        # Compare every spelling of the objective verbatim. Other labels retain their normalization.
+        if requirement == objective_key:
+            requirement = item["requirement"]
         if item["status"] != "proved":
             raise StateError(f"requirements[{index}].status must be proved")
         normalized_requirements.append(
@@ -902,6 +906,10 @@ def validate_quality_gate(raw: Any, plan: dict[str, Any] | None = None) -> dict[
             raise StateError(
                 f"quality gate does not prove required requirements: {missing_requirements}"
             )
+        # A second spelling is a duplicate unless the plan independently requires it.
+        extra_requirements = set(provided_requirements) - set(required_requirements)
+        if any(label.strip() == objective_key for label in extra_requirements):
+            raise StateError("quality gate requirements must not contain duplicates")
         missing_verification = sorted(
             set(required_verification) - set(provided_verification)
         )

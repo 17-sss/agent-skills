@@ -70,7 +70,7 @@ Pass a UTF-8 JSON object to `init --spec`.
 }
 ```
 
-All strings must be non-empty. Goal IDs must match `G` followed by at least three digits and must be unique. The helper preserves the declared order and initializes every goal as `pending`.
+All strings must contain a non-whitespace character. The top-level `objective` retains its exact text, including leading and trailing whitespace and line endings. If an older plan already lost whitespace and no longer matches the host objective, stop before completing the host goal. Preserve the plan, ledger and proof unchanged. Goal IDs must match `G` followed by at least three digits and must be unique. The helper preserves the declared order and initializes every goal as `pending`.
 
 ## Completion evidence
 
@@ -169,7 +169,7 @@ Use this shape for `finalize --quality-gate-file`. Add `--check-only` to validat
 }
 ```
 
-Use each durable requirement's exact text as its `requirement`: the plan objective, every constraint, and every acceptance criterion for completed goals. Use each declared global and completed-goal verification string as its exact verification `name`. The helper rejects missing or duplicate coverage.
+Copy the plan objective, each constraint and each completed goal's acceptance criteria from `goals.json` into separate `requirement` entries. Use the exact text. A trimmed objective fails even in `--check-only`. Use each declared global and completed-goal verification string as its exact verification `name`. The helper rejects missing or duplicate coverage.
 
 Set `implementation_changed` to `true` when implementation artifacts changed; its review must then be `passed`. Set it to `false` for a non-implementation workflow and use review status `not_required` with a concrete explanation. Every listed requirement must be `proved` and every verification item must be `passed`.
 

@@ -148,11 +148,11 @@ class MilestoneRunnerStateTest(unittest.TestCase):
     def initialize(self) -> dict[str, object]:
         return self.payload("init", "--slug", "migration", "--spec", str(self.spec_path))
 
-    def complete_goal(self, goal_id: str, revision: int) -> int:
+    def complete_goal(self, goal_id: str, revision: int, slug: str = "migration") -> int:
         started = self.payload(
             "start",
             "--slug",
-            "migration",
+            slug,
             "--expected-revision",
             str(revision),
             "--goal-id",
@@ -162,7 +162,7 @@ class MilestoneRunnerStateTest(unittest.TestCase):
         completed = self.payload(
             "checkpoint",
             "--slug",
-            "migration",
+            slug,
             "--expected-revision",
             str(started["revision"]),
             "--goal-id",
@@ -581,20 +581,75 @@ class MilestoneRunnerStateTest(unittest.TestCase):
         self.assertNotIn("mode", json.loads(path.read_text()))
         self.payload("validate", "--slug", "migration")
 
+    def assert_recovery_rejected(self, directory, plan, entries, message):
+        files = (directory / "goals.json", directory / "ledger.jsonl")
+        before = [path.read_bytes() for path in files]
+        pending = directory / ".pending-transaction.json"
+        pending.write_text(json.dumps({"schema_version": 1, "plan": plan, "ledger": entries}))
+        failure = self.run_cli("status", "--slug", directory.name, check=False)
+        self.assertEqual(failure.returncode, 2)
+        self.assertIn(message, failure.stderr)
+        self.assertEqual([path.read_bytes() for path in files], before)
+        self.assertTrue(pending.exists())
+
     def test_mode_cannot_change_during_pending_recovery(self):
-        directory = Path(self.initialize()["path"])
-        plan = json.loads((directory / "goals.json").read_text())
-        entries = [json.loads((directory / "ledger.jsonl").read_text())]
-        plan.update(mode="persistent", revision=2, last_event_sequence=2)
-        entries.append(state_helper.build_event(
-            entries, "goal_started", "G001", {}, state_helper.plan_hash(plan), plan["updated_at"]
-        ))
-        (directory / ".pending-transaction.json").write_text(
-            json.dumps({"schema_version": 1, "plan": plan, "ledger": entries})
-        )
-        failure = self.run_cli("status", "--slug", "migration", check=False)
-        self.assertIn("mode does not match", failure.stderr)
-        self.assertEqual(json.loads((directory / "goals.json").read_text())["mode"], "goal")
+        for original in ("goal", "persistent", "local"):
+            created = self.payload("init", "--slug", original, "--spec", str(self.spec_path),
+                                   "--mode", original)
+            directory = Path(created["path"])
+            plan = json.loads((directory / "goals.json").read_text())
+            first = json.loads((directory / "ledger.jsonl").read_text())
+            for replacement in {"goal", "persistent", "local"} - {original}:
+                with self.subTest(original=original, replacement=replacement):
+                    plan.update(mode=replacement, revision=2, last_event_sequence=2)
+                    event = state_helper.build_event(
+                        [first], "goal_started", "G001", {}, state_helper.plan_hash(plan),
+                        plan["updated_at"],
+                    )
+                    self.assert_recovery_rejected(directory, plan, [first, event], "mode does not match")
+
+    def test_resume_and_recovery_recheck_mode_specific_completion_proof(self):
+        snapshot = {"objective": initial_spec()["objective"], "status": "complete"}
+        gate = self.write_json("gate.json", quality_gate())
+        native_args = ("--goal-snapshot-file", str(self.write_json("snapshot.json", snapshot)))
+        for mode in ("goal", "persistent", "local"):
+            created = self.payload("init", "--slug", mode, "--spec", str(self.spec_path), "--mode", mode)
+            directory = Path(created["path"])
+            revision = self.complete_goal("G001", 1, mode)
+            revision = self.complete_goal("G002", revision, mode)
+            plan = directory / "goals.json"
+            ledger = directory / "ledger.jsonl"
+            before = plan.read_bytes(), ledger.read_bytes()
+            self.payload("finalize", "--slug", mode, "--expected-revision", str(revision),
+                         "--quality-gate-file", str(gate), *(native_args if mode == "goal" else ()))
+            completed = json.loads(plan.read_text())
+            entries = [json.loads(line) for line in ledger.read_text().splitlines()]
+            last = entries.pop()
+            invalid = dict(last["details"])
+            if mode == "goal":
+                del invalid["native_goal"]
+            else:
+                invalid["native_goal"] = snapshot
+            for details, message in (
+                (invalid, "goal snapshot"),
+                ({**last["details"], "quality_gate": {}}, "final quality gate"),
+            ):
+                with self.subTest(mode=mode, message=message):
+                    # Keep hashes valid to exercise the completion checks themselves.
+                    event = state_helper.build_event(
+                        entries, "plan_completed", None, details, last["plan_hash"], last["timestamp"]
+                    )
+                    altered = [*entries, event]
+                    plan.write_text(state_helper.json_text(completed))
+                    ledger.write_text("".join(json.dumps(item) + "\n" for item in altered))
+                    rejected = self.run_cli("validate", "--slug", mode, check=False)
+                    self.assertEqual(rejected.returncode, 2)
+                    self.assertIn(message, rejected.stderr)
+
+                    plan.write_bytes(before[0])
+                    ledger.write_bytes(before[1])
+                    self.assert_recovery_rejected(directory, completed, altered, message)
+                    (directory / ".pending-transaction.json").unlink()
 
     def test_atomic_split_and_reorder_preserve_coverage_and_active_work(self):
         directory = Path(self.initialize()["path"])

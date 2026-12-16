@@ -46,7 +46,7 @@ python3 <skill-dir>/scripts/goal_state.py --repo-root <repo> <command> ...
 | --- | --- | --- |
 | `init` | Yes | Create a new plan from `--spec` and one of `--mode goal`, `--mode persistent` or `--mode local`. Refuse an existing slug |
 | `status` | Recovery only | Return the current revision and first eligible goal |
-| `validate` | Recovery only | Verify schema, slug binding, ledger chain, projection hash, brief, and pending transaction |
+| `validate` | Recovery only | Verify schema, slug binding, ledger chain, projection hash, brief, pending transaction and mode-specific completion evidence |
 | `start` | Yes | Start only the first non-terminal goal |
 | `checkpoint` | Yes | Mark an in-progress goal `complete` or `blocked` with evidence |
 | `resume` | Yes | Resume the first blocked goal after its blocker changes |
@@ -84,6 +84,7 @@ The helper reads these inputs but never rewrites them.
 - Each event links to the prior ledger hash and records the resulting plan projection hash.
 - Each mutation first writes `.pending-transaction.json`, then publishes the ledger and plan with atomic file replacement.
 - Recovery accepts only the immediate successor of the current projection or the identical already-published result. It rejects stale transactions instead of rolling state backward.
+- For a completed plan, loading or recovering state also checks that the last event records the same final gate and the correct proof for the original mode.
 - Descriptor-relative, no-follow access prevents state paths from escaping through symlink substitution.
 - Do not manually edit `brief.md`, `goals.json`, `ledger.jsonl`, lock files, or a pending transaction. Use `append`, `replace`, `reorder`, `resume`, and `checkpoint` for supported changes.
 

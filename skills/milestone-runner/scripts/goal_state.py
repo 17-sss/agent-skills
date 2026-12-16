@@ -555,6 +555,17 @@ def validate_projection(plan: dict[str, Any], entries: list[dict[str, Any]]) -> 
         raise StateError("goals.json revision and ledger length disagree")
     if entries[-1].get("plan_hash") != plan_hash(plan):
         raise StateError("goals.json does not match the ledger projection hash")
+    last = entries[-1]
+    if (last["event"] == "plan_completed") != (plan["status"] == "complete"):
+        raise StateError("plan completion does not match the last ledger event")
+    if plan["status"] == "complete":
+        details = last["details"]
+        if details.get("quality_gate") != plan["final_gate"]:
+            raise StateError("completion evidence does not match the final quality gate")
+        if plan_mode(plan) == "goal":
+            completed_goal_snapshot(details.get("native_goal"), plan)
+        elif "native_goal" in details:
+            raise StateError(f"{plan_mode(plan)} mode has no native goal snapshot")
 
 
 def parse_plan(content: str, label: str) -> dict[str, Any]:

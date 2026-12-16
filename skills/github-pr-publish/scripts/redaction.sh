@@ -10,14 +10,21 @@ sanitize_stream() {
     python3 -I "$REDACTION_DIR/redact.py" "$@"
     return
   fi
+  # Keep camel-case suffix matches case-sensitive so compat and COMPAT survive.
+  local pat_suffix='(Pat|[a-z0-9]P[Aa][Tt])'
   # Without a JSON decoder, replace the complete affected string. Treat
   # backslash escapes as one unit so a quote cannot end the string early.
   if [[ "${1:-}" == --json ]]; then
     local atom='([^"\\]|\\.)'
-    local field="($atom*(token|Authorization)|($atom*[^[:alnum:]\"\\\\])?PAT)"
+    local pat="($atom*[^[:alnum:]\"\\\\])?PAT"
+    local field="(([[:alnum:]_]*_)?(token|Authorization)|$pat)"
+    local embedded="($atom*(token|Authorization)|$pat)"
+    local assignment="([[:blank:]']|\\\\.)*[:=]([^\"\\\\=>:]|\\\\.)$atom*"
     sed -E \
-      -e "s#(\"([[:alnum:]_]*_)?(token|PAT|Authorization)\"[[:blank:]]*:[[:blank:]]*)\"$atom*\"#\\1\"[REDACTED]\"#Ig" \
-      -e "s#\"$field([[:blank:]']|\\\\.)*[:=]([^\"\\\\=>:]|\\\\.)$atom*\"#\"[REDACTED]\"#Ig" \
+      -e "s#(\"$field\"[[:blank:]]*:[[:blank:]]*)\"$atom*\"#\\1\"[REDACTED]\"#Ig" \
+      -e "s#(\"$atom*$pat_suffix\"[[:blank:]]*:[[:blank:]]*)\"$atom*\"#\\1\"[REDACTED]\"#g" \
+      -e "s#\"$embedded$assignment\"#\"[REDACTED]\"#Ig" \
+      -e "s#\"$atom*$pat_suffix$assignment\"#\"[REDACTED]\"#g" \
       -e "s#\"$atom*(github_pat_|gh[pousr]_|https?://[^/@[:space:]\"]+@)$atom*\"#\"[REDACTED]\"#Ig"
     return
   fi
@@ -35,7 +42,9 @@ sanitize_stream() {
     -e '/(token|PAT|Authorization)(\\"[[:blank:]]*:|[[:blank:]]*:[[:blank:]]*[|>])/I s/.*/[REDACTED]/' \
     -e 's#(https?://)[^/@[:space:]]+@#\1[REDACTED]@#Ig' \
     -e "s/(($key|Authorization)\"[[:blank:]]*:[[:blank:]]*)$value/\\1\"[REDACTED]\"/Ig" \
+    -e "s/($pat_suffix\"[[:blank:]]*:[[:blank:]]*)$value/\\1\"[REDACTED]\"/g" \
     -e "s/($key'?[[:blank:]]*[:=][[:blank:]]*)$value/\\1[REDACTED]/Ig" \
+    -e "s/($pat_suffix'?[[:blank:]]*[:=][[:blank:]]*)$value/\\1[REDACTED]/g" \
     -e "s/(Authorization'?[[:blank:]]*:[[:blank:]]*)((Bearer|Basic|token)[[:blank:]]+)?$value/\\1[REDACTED]/Ig" \
     -e 's/(github_pat_|gh[pousr]_)[A-Za-z0-9_]+/\1[REDACTED]/g'
 }

@@ -1,6 +1,6 @@
 {
   "name": "github-pr-publish",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "organization": "17-sss",
   "date": "December 2026",
   "abstract": "Cross-agent workflow for drafting and publishing GitHub pull requests with gh, local git and constrained REST fallback. Supports optional before-and-after screenshots, existing media links and explicitly authorized CLI attachments. Previews operations by default, checks the active account and same-repository remotes, guards pushes and handles partial upload failures.",

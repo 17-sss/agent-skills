@@ -8,7 +8,9 @@ import sys
 
 
 # A setting may be quoted in JSON, use a colon in YAML or use shell syntax.
-KEY = r"(?:(?:GH_|GITHUB_)?token|(?<![a-z0-9])PAT)"
+# A PAT can be a separate word or a camel-case suffix. Keep compat and COMPAT visible.
+PAT = r"(?:(?<![a-z0-9])pat|(?-i:Pat|(?<=[a-z0-9])P[Aa][Tt]))"
+KEY = rf"(?:(?:GH_|GITHUB_)?token|{PAT})"
 QUOTE = r'''(?:\\?["'])?'''
 CREDENTIAL = re.compile(
     rf"(?:(?P<header>Authorization{QUOTE}[ \t]*:[ \t]*)"
@@ -25,7 +27,7 @@ CLOSING = {
 }
 USERINFO = re.compile(r"(https?://)[^/@\s]+@", re.I)
 PREFIX = re.compile(r"(github_pat_|gh[pousr]_)[A-Za-z0-9_]+")
-SENSITIVE_KEY = re.compile(r"(?:authorization|(?:.*_)?(?:token|pat))", re.I)
+SENSITIVE_KEY = re.compile(rf"(?:authorization|(?:.*_)?token|.*{PAT})", re.I)
 BLOCK = re.compile(r"[|>](?:[+-]?[1-9]?|[1-9][+-])")
 DIFF_FENCE = re.compile(r"(```+|~~~+)[ \t]*(?:diff|patch)", re.I)
 

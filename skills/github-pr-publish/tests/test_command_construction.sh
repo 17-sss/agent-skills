@@ -108,6 +108,48 @@ for preview_path in "$PATH" "$FAKE_BIN:$TEST_TMP/shell-only"; do
 done
 pass 'previews mask settings while preserving comparisons and unrelated names'
 
+for preview_path in "$PATH" "$FAKE_BIN:$TEST_TMP/shell-only"; do
+  PATH="$preview_path" run_ok "$out" --repo OWNER/REPO --base main --head OWNER:feature-branch \
+    --title 'compat=true COMPAT=true expat=keep' \
+    --body $'azureDevOpsPat=fixture-hidden-a customPAT="fixture-hidden-b with spaces"\nGitHubPat: fixture-hidden-c\ncustomPAT == null'
+  assert_not_contains "$out" 'fixture-hidden'
+  assert_not_contains "$out.err" 'fixture-hidden'
+  assert_contains "$out" 'compat=true'
+  assert_contains "$out" 'COMPAT=true'
+  assert_contains "$out" 'expat=keep'
+  assert_contains "$out" 'customPAT == null'
+  PATH="$preview_path" bash -c 'source "$1"; sanitize_stream --json' _ \
+      "$SKILL_DIR/scripts/redaction.sh" >"$TEST_TMP/pat.json" <<'JSON'
+{"extra":{"azureDevOpsPat":"fixture-hidden-d","customPAT":"fixture-hidden-e","compat":true,"COMPAT":"keep"},
+ "config":{"deploy-pat":"fixture-hidden-h","ci.PAT":"fixture-hidden-i","build_PAT":"fixture-hidden-j"},
+ "title":"customPAT=\"fixture-hidden-f\"","body":"{\"GitHubPat\":\"fixture-hidden-g\"}",
+ "safe":"compat=true customPAT == null"}
+JSON
+  assert_not_contains "$TEST_TMP/pat.json" 'fixture-hidden'
+  python3 - "$TEST_TMP/pat.json" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    data = json.load(f)
+assert data["extra"] == {"azureDevOpsPat":"[REDACTED]", "customPAT":"[REDACTED]", "compat":True, "COMPAT":"keep"}
+assert data["config"] == dict.fromkeys(("deploy-pat", "ci.PAT", "build_PAT"), "[REDACTED]")
+assert "[REDACTED]" in data["title"] and "[REDACTED]" in data["body"]
+assert data["safe"] == "compat=true customPAT == null"
+PY
+done
+assert_not_contains "$FAKE_GH_LOG" 'pr create'
+assert_not_contains "$FAKE_GIT_LOG" 'push'
+pass 'previews and JSON mask camel-case and delimited PAT settings with or without Python'
+
+reset_logs
+run_ok "$out" --repo OWNER/REPO --base main --head OWNER:feature-branch \
+  --title 'compat=true' --body 'customPAT=fixture-hidden-example' --yes
+assert_not_contains "$out" 'fixture-hidden'
+assert_not_contains "$out.err" 'fixture-hidden'
+assert_contains "$FAKE_GH_LOG" '--title compat=true --body customPAT=fixture-hidden-example'
+assert_not_contains "$FAKE_GIT_LOG" 'push'
+pass 'preview filtering does not rewrite the original content passed to fake gh'
+reset_logs
+
 PATH="$TEST_TMP/shell-only" bash -c 'source "$1"; sanitize_stream --json' _ \
     "$SKILL_DIR/scripts/redaction.sh" >"$TEST_TMP/shell.json" <<'JSON'
 [{"title":"Headers {\"Authorization\":\"Bearer fixture-hidden-title\"}","number":1},

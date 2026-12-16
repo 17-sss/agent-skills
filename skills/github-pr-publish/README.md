@@ -21,7 +21,7 @@ Agent-neutral workflow for safely publishing GitHub pull requests with `gh`, loc
 - Allows a no-push explicit-head fallback after verifying local `HEAD`, the remote branch SHA, and the GitHub branch SHA match
 - Checks the active authenticated `gh` identity so expired inactive accounts do not block a valid session
 - Supports private repos through authenticated `gh` and clear SSO, auth, permission, private not-found, and validation diagnostics
-- Includes fake `gh`/`git` tests that prove no mutation by default and no token leakage
+- Tests preview-only defaults and credential masking with fake `gh` and `git`. Preview and JSON filters cover settings such as `azureDevOpsPat` and `customPAT` with or without Python.
 - Filters command output before writing private context or error files. A filter failure stops execution. Without Python the shell filter may hide an entire affected JSON string or preview argument.
 
 Filtering applies to local previews and captured output. Check the actual title, body and files for sensitive information before authorizing publication.

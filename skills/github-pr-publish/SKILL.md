@@ -154,7 +154,7 @@ Read-only context collector. Keep filtered output private. Python 3 enables filt
 
 ### `scripts/create_pr.sh`
 
-Command renderer and explicit executor. Supports preview, guarded push, CLI creation with optional `--attach`, REST fallback for text and links, and fake CLI tests. Check the original inputs before publishing. Preview masking leaves the submitted content unchanged.
+Command renderer and explicit executor. Supports preview, guarded push, CLI creation with optional `--attach`, REST fallback for text and links, and fake CLI tests. Previews mask common credentials, including `Pat` and `PAT` suffixes in camel-case settings. Check the original inputs before publishing. Masking leaves the submitted content unchanged.
 
 ## References
 

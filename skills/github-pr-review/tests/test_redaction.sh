@@ -299,6 +299,9 @@ cat >"$TEST_TMP/patch" <<'PATCH'
 +curl --data "{\"token\":\"fixture-hidden-nested\"}"
 +{"token":"fixture-hidden-json","Authorization":"Bearer fixture-hidden-auth","safe":"그대로"}
 +compat=true
++azureDevOpsPat=fixture-hidden-a customPAT="fixture-hidden-b with spaces" COMPAT=true
+-GitHubPat: fixture-hidden-c
++if (customPAT == null) return
 +if (token == null) return
 +curl -H 'Authorization: Bearer fixture-hidden-curl' /docs
 +token="fixture-hidden-start
@@ -318,6 +321,9 @@ assert_not_contains "$TEST_TMP/quoted/pr-diff.patch" 'fixture-hidden'
 assert_contains "$TEST_TMP/quoted/pr-diff.patch" '+unchanged="검토용" # keep this line'
 assert_contains "$TEST_TMP/quoted/pr-diff.patch" '# preserve the comment'
 assert_contains "$TEST_TMP/quoted/pr-diff.patch" '+compat=true'
+assert_contains "$TEST_TMP/quoted/pr-diff.patch" '+azureDevOpsPat=[REDACTED] customPAT=[REDACTED] COMPAT=true'
+assert_contains "$TEST_TMP/quoted/pr-diff.patch" '-GitHubPat: [REDACTED]'
+assert_contains "$TEST_TMP/quoted/pr-diff.patch" '+if (customPAT == null) return'
 assert_contains "$TEST_TMP/quoted/pr-diff.patch" '+other: keep'
 assert_contains "$TEST_TMP/quoted/pr-diff.patch" '+if (token == null) return'
 assert_contains "$TEST_TMP/quoted/pr-diff.patch" "+curl -H 'Authorization: [REDACTED]' /docs"
@@ -337,6 +343,9 @@ cat >"$TEST_TMP/view.json" <<'JSON'
   "commits":[{"messageBody":"GITHUB_TOKEN=\u0022fixture-hidden-e\u0022 끝"}],
   "labels":[{"name":"token=\"fixture-hidden-f\\"},{"name":"token=\\\"fixture-hidden-g"}],
   "extra":{"token":"fixture-hidden-key","Authorization":"Bearer fixture-hidden-auth"},
+  "settings":{"azureDevOpsPat":"fixture-hidden-a","customPAT":"fixture-hidden-b","compat":true,"COMPAT":"keep"},
+  "config":{"deploy-pat":"fixture-hidden-d","ci.PAT":"fixture-hidden-e","build_PAT":"fixture-hidden-f"},
+  "description":"GitHubPat=\"fixture-hidden-c with spaces\" expat=keep",
   "examples":["curl --data \"{\\\"token\\\":\\\"fixture-hidden-nested\\\"}\"",
               "GITHUB_TOKEN: >\n  fixture-hidden-block\nnext: keep",
               "```diff\n token=\"start\n-fixture-hidden-old\"\n+fixture-hidden-new\"\n```\nkeep"],
@@ -357,6 +366,9 @@ assert [review["body"] for review in data["reviews"]] == [
 ]
 assert data["commits"][0]["messageBody"] == "GITHUB_TOKEN=[REDACTED] 끝"
 assert data["extra"] == {"token":"[REDACTED]", "Authorization":"[REDACTED]"}
+assert data["settings"] == {"azureDevOpsPat":"[REDACTED]", "customPAT":"[REDACTED]", "compat":True, "COMPAT":"keep"}
+assert data["config"] == dict.fromkeys(("deploy-pat", "ci.PAT", "build_PAT"), "[REDACTED]")
+assert data["description"] == "GitHubPat=[REDACTED] expat=keep"
 assert data["examples"][1].endswith("next: keep")
 assert data["examples"][2].endswith("```\nkeep")
 assert data["isDraft"] is False and data["reviewDecision"] is None

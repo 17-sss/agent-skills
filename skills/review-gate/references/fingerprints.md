@@ -23,4 +23,4 @@ The current and file selectors track entry type, executable bits and symlink tar
 
 ## Lane packet
 
-Prepare and screen the packet separately. Use `python3 -I "$helper" packet "$screened_file"` for the SHA-256 of one pre-screened regular file. It must never point to original sensitive material. Pass only this packet digest to reviewers. Each can verify its copy using an available local SHA-256 utility. In the parent, verify each with `python3 -I "$helper" --expect "$packet_digest" packet "$copy"`. This command hashes file bytes only. It does not validate redaction or permissions.
+Prepare and screen the packet separately. Use `python3 -I "$helper" packet "$screened_file"` for the SHA-256 of one pre-screened regular file. It must never point to original sensitive material. Pass only this packet digest to reviewers. Verify each delivered copy [inside its lane](review-contract.md#reviewer-isolation) with a restricted SHA-256 utility or an enforced input check. In the parent, recheck each with `python3 -I "$helper" --expect "$packet_digest" packet "$copy"`. This command hashes file bytes only. It does not validate redaction or permissions.

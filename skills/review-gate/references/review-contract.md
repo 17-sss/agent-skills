@@ -2,6 +2,12 @@
 
 Use this contract to keep two independent review lanes comparable and to prevent missing evidence from becoming approval.
 
+## Reviewer isolation
+
+- Start each reviewer in a fresh context without the author's conversation or the other lane's findings. Check effective permissions after inheritance. Prevent writes through the filesystem, shell, network, apps and connectors, and disable further delegation. In Codex, subagents inherit the parent sandbox. Use a read-only parent or separately isolated read-only runs.
+- Give each lane only its role, the same screened packet and the expected packet digest. Restrict access to that evidence, including through inherited tools and mounted paths. Each lane must independently verify the bytes it receives before analysis, using a read-only hash tool or a check enforced at that lane's input boundary. A digest echoed from the prompt is insufficient.
+- If either context, permission boundary, parallel execution or byte check cannot be verified, return `INCONCLUSIVE`. Two role prompts in one conversation cannot establish independence.
+
 ## Priority
 
 | Priority | Meaning | Default merge effect |
@@ -38,6 +44,8 @@ If one lane fails operationally, the verdict remains `INCONCLUSIVE` pending a va
 - The replacement is fresh, receives the same packet and never sees the other lane's result. The parent rechecks everything after both results are present.
 
 Do not retry a valid negative verdict to obtain approval. A material input change, failed integrity check, lost isolation, missing identity or new task invalidates reuse. Preserve the old inconclusive result and run both lanes for any fresh gate. Store no global review cache.
+
+For a requested re-review after repairs, freeze the new target and run both lanes afresh, even for an uncommitted fix. After the independent verdicts, the parent checks each prior blocker against the verified delta and reports unresolved findings and regressions. Never transfer approval to changed inputs.
 
 ## Lane statuses
 

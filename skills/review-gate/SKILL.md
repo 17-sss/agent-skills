@@ -1,15 +1,15 @@
 ---
 name: review-gate
-description: Run a strict read-only Codex pre-PR or pre-merge gate for high-risk changes, commits, ranges or selected files. Use two independent reviewers for explicit readiness decisions. Use native /review for routine feedback.
+description: Run a strict read-only pre-PR or pre-merge gate for high-risk changes, commits, ranges or selected files. Use for explicit readiness decisions requiring two independent, parallel reviews of the same screened evidence.
 ---
 
 # Review Gate
 
-Use native `/review` for a routine or lightweight single review. Never downgrade an explicitly requested gate to a single review. Keep this gate read-only. Do not edit, generate, stage, commit, push, post comments or open a PR. Fixes require separate execution authority.
+Use the host's ordinary review facility (in Codex, native `/review`) for routine feedback. Never downgrade an explicitly requested gate to a single review. Keep this gate read-only. Do not edit, generate, stage, commit, push, post comments or open a PR. Fixes require separate execution authority.
 
 ## Check isolation first
 
-Before building a packet, confirm two independent terminal Codex reviewers can run with tool-enforced read-only filesystem access and no external mutations through network, apps or connectors. Subagents inherit the parent sandbox. Use an effectively read-only parent or separately isolated native runs. A prompt, Plan mode or file permissions alone cannot supply isolation. When unavailable, report `INCONCLUSIVE` promptly with the missing gate and any safe provisional evidence. Do not spend time generating unusable packets.
+Before building a packet, verify that two fresh, independent reviewers can run in parallel as isolated subagents or separate sessions. Require [tool-enforced read-only access](references/review-contract.md#reviewer-isolation), independent packet verification and no external mutations. A prompt, Plan mode or file permissions alone cannot supply isolation. If any requirement is unavailable, report `INCONCLUSIVE` promptly with the missing gate and any safe provisional evidence. Do not spend time generating unusable packets.
 
 ## Select the target
 
@@ -37,7 +37,7 @@ Run a confirming check only when it makes no repository or external-system write
 
 ## Run independent reviews
 
-Read [review-contract.md](references/review-contract.md) before launching reviewers. Spawn both native review lanes in parallel for the initial pass. Each lane is terminal. Prohibit other workflows and delegation. Withhold the other reviewer's output, suspected findings and desired result. Respect user-selected review settings. Require evidence and coverage even when no findings remain.
+Read [review-contract.md](references/review-contract.md) before launching reviewers. Run both independent review lanes in parallel for the initial pass. Each lane is terminal. Prohibit other workflows and delegation. Withhold the other reviewer's output, suspected findings and desired result. Respect user-selected review settings. Require evidence and coverage even when no findings remain.
 
 1. **Correctness** checks requirements, regressions, safety, authorization, compatibility, inputs, concurrency, performance and missing tests. Return `APPROVE`, `COMMENT` or `REQUEST_CHANGES`.
 2. **Architecture** checks interfaces, ownership, coupling, migration, rollback, operations and the strongest credible objection. Return `CLEAR`, `WATCH` or `BLOCK`.

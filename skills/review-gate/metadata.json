@@ -1,13 +1,15 @@
 {
   "name": "review-gate",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "organization": "17-sss",
   "date": "December 2026",
-  "abstract": "Strict read-only pre-PR or pre-merge gate for final readiness and high-risk changes. It preflights isolation, checks local target and packet integrity, rejects incomplete inventories, and requires independent correctness and architecture evidence, leaving routine review to native review tooling.",
+  "abstract": "Cross-agent pre-PR or pre-merge gate for high-risk changes. Require isolated parallel correctness and architecture reviews of identical screened evidence. Check target integrity and reject incomplete inventories. Leave routine review to native review tooling.",
   "references": [
     "https://developers.openai.com/codex/codex-manual.md",
     "https://learn.chatgpt.com/docs/code-review",
     "https://learn.chatgpt.com/docs/agent-configuration/subagents",
+    "https://code.claude.com/docs/en/sub-agents",
+    "https://geminicli.com/docs/core/subagents/",
     "https://git-scm.com/docs/git-ls-files",
     "https://git-scm.com/docs/git-merge-base"
   ]

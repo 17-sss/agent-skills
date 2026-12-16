@@ -133,11 +133,13 @@ assert_contains "$safe_err" 'http://[REDACTED]@github.com/OWNER/REPO'
 printf 'ok 6 - capture redacts mixed headers and preserves JSON and exit status\n'
 
 mkdir "$TEST_TMP/fail-bin"
-printf '#!/usr/bin/env bash\nexit 31\n' >"$TEST_TMP/fail-bin/sed"
-chmod +x "$TEST_TMP/fail-bin/sed"
+printf '#!/usr/bin/env bash\nexit 31\n' >"$TEST_TMP/fail-bin/python3"
+chmod +x "$TEST_TMP/fail-bin/python3"
 if PATH="$TEST_TMP/fail-bin:$PATH" bash -c 'source "$1"; capture_command "$2" "$3" bash "$4"' _ "$SKILL_DIR/scripts/redaction.sh" "$TEST_TMP/failed.out" "$TEST_TMP/failed.err" "$TEST_TMP/emit-credentials.sh" >"$TEST_TMP/failed.log" 2>&1; then
   printf 'not ok - failed redaction must stop capture\n' >&2
   exit 1
+else
+  [[ $? -eq 125 ]] || { printf 'not ok - unexpected redaction failure code\n' >&2; exit 1; }
 fi
 [[ ! -e "$TEST_TMP/failed.out" && ! -e "$TEST_TMP/failed.err" ]] || { printf 'not ok - failed redaction left output files\n' >&2; exit 1; }
 assert_not_contains "$TEST_TMP/failed.log" fake-bearer-secret
@@ -285,4 +287,111 @@ assert_contains "$TEST_TMP/current/manifest.txt" 'url=https://github.com/OWNER/R
 assert_contains "$FAKE_GH_LOG" 'pr view --json'
 assert_contains "$FAKE_GH_LOG" 'pr diff https://github.com/OWNER/REPO/pull/1'
 printf 'ok 17 - omitted PR resolves the current branch once and pins subsequent reads\n'
+
+cat >"$TEST_TMP/patch" <<'PATCH'
++GH_TOKEN="fixture-hidden-first" GITHUB_TOKEN = 'fixture-hidden-second with spaces'
++pAt="fixture-hidden-third\",} fixture-hidden-tail" token=fixture-hidden-last
++Authorization: token = "fixture-hidden-header"
++GITHUB_TOKEN: fixture-hidden-yaml
++GH_TOKEN: |-
++  fixture-hidden-block
++other: keep
++curl --data "{\"token\":\"fixture-hidden-nested\"}"
++{"token":"fixture-hidden-json","Authorization":"Bearer fixture-hidden-auth","safe":"그대로"}
++compat=true
++if (token == null) return
++curl -H 'Authorization: Bearer fixture-hidden-curl' /docs
++token="fixture-hidden-start
++fixture-hidden-end" # preserve the comment
++unchanged="검토용" # keep this line
+@@ -1,2 +1,2 @@
+ token="first
+-fixture-hidden-old"
++fixture-hidden-new"
++GH_TOKEN="fixture-hidden-truncated\
+diff --git a/example b/example
+@@ -1 +1 @@
++unrelated=visible
+PATCH
+FAKE_PATCH_FILE="$TEST_TMP/patch" bash "$collector" OWNER/REPO#1 -o "$TEST_TMP/quoted" >"$collect_out" 2>"$collect_err"
+assert_not_contains "$TEST_TMP/quoted/pr-diff.patch" 'fixture-hidden'
+assert_contains "$TEST_TMP/quoted/pr-diff.patch" '+unchanged="검토용" # keep this line'
+assert_contains "$TEST_TMP/quoted/pr-diff.patch" '# preserve the comment'
+assert_contains "$TEST_TMP/quoted/pr-diff.patch" '+compat=true'
+assert_contains "$TEST_TMP/quoted/pr-diff.patch" '+other: keep'
+assert_contains "$TEST_TMP/quoted/pr-diff.patch" '+if (token == null) return'
+assert_contains "$TEST_TMP/quoted/pr-diff.patch" "+curl -H 'Authorization: [REDACTED]' /docs"
+assert_contains "$TEST_TMP/quoted/pr-diff.patch" '+{"token":"[REDACTED]","Authorization":"[REDACTED]","safe":"그대로"}'
+assert_contains "$TEST_TMP/quoted/pr-diff.patch" '+unrelated=visible'
+[[ $(wc -l <"$TEST_TMP/quoted/pr-diff.patch") -eq $(wc -l <"$TEST_TMP/patch") ]]
+assert_contains "$TEST_TMP/quoted/pr-diff.patch" '[REDACTED]'
+printf 'ok 18 - diff redaction covers quoted, escaped and adjacent assignments\n'
+
+cat >"$TEST_TMP/view.json" <<'JSON'
+{
+  "url":"https://github.com/OWNER/REPO/pull/1","number":1,"baseRefName":"main",
+  "baseRefOid":"cccccccccccccccccccccccccccccccccccccccc",
+  "headRefOid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "title":"검토 \"제목\"","body":"token=\"fixture-hidden-a\"\n다음 줄",
+  "reviews":[{"body":"GH_TOKEN = 'fixture-hidden-b, }' ok"},{"body":"Authorization: Basic \"fixture-hidden-c\\\" fixture-hidden-d\" ok"}],
+  "commits":[{"messageBody":"GITHUB_TOKEN=\u0022fixture-hidden-e\u0022 끝"}],
+  "labels":[{"name":"token=\"fixture-hidden-f\\"},{"name":"token=\\\"fixture-hidden-g"}],
+  "extra":{"token":"fixture-hidden-key","Authorization":"Bearer fixture-hidden-auth"},
+  "examples":["curl --data \"{\\\"token\\\":\\\"fixture-hidden-nested\\\"}\"",
+              "GITHUB_TOKEN: >\n  fixture-hidden-block\nnext: keep",
+              "```diff\n token=\"start\n-fixture-hidden-old\"\n+fixture-hidden-new\"\n```\nkeep"],
+  "isDraft":false,"reviewDecision":null
+}
+JSON
+FAKE_VIEW_FILE="$TEST_TMP/view.json" bash "$collector" OWNER/REPO#1 -o "$TEST_TMP/nested" >"$collect_out" 2>"$collect_err"
+assert_contains "$TEST_TMP/nested/manifest.txt" "head_sha=$reviewed_sha"
+assert_not_contains "$TEST_TMP/nested/pr-view.json" 'fixture-hidden'
+python3 - "$TEST_TMP/nested/pr-view.json" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    data = json.load(f)
+assert data["title"] == '검토 "제목"'
+assert data["body"] == "token=[REDACTED]\n다음 줄"
+assert [review["body"] for review in data["reviews"]] == [
+    "GH_TOKEN = [REDACTED] ok", "Authorization: [REDACTED] ok"
+]
+assert data["commits"][0]["messageBody"] == "GITHUB_TOKEN=[REDACTED] 끝"
+assert data["extra"] == {"token":"[REDACTED]", "Authorization":"[REDACTED]"}
+assert data["examples"][1].endswith("next: keep")
+assert data["examples"][2].endswith("```\nkeep")
+assert data["isDraft"] is False and data["reviewDecision"] is None
+PY
+printf 'ok 19 - nested PR JSON remains valid and retains unrelated content after redaction\n'
+
+cat >"$TEST_TMP/receipt.json" <<'JSON'
+{"id":2,"state":"COMMENTED","html_url":"https://github.com/OWNER/REPO/pull/1#pullrequestreview-2","user":{"login":"reviewer"},"commit_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","body":"token=\"fixture-hidden-a\""}
+JSON
+: > "$FAKE_GH_LOG"
+FAKE_RECEIPT_FILE="$TEST_TMP/receipt.json" bash "$poster" OWNER/REPO#1 "$body" "${revisions[@]}" >"$post_out" 2>"$post_err"
+assert_contains "$post_out" '#pullrequestreview-2'
+assert_not_contains "$post_out" 'fixture-hidden'
+assert_not_contains "$post_err" 'fixture-hidden'
+[[ "$(grep -c -- '--method POST' "$FAKE_GH_LOG")" -eq 1 ]]
+printf 'ok 20 - quoted examples in a review response do not invalidate the receipt\n'
+
+printf '%s\n' '{"body":"token=\"fixture-hidden-a\""' > "$TEST_TMP/truncated.json"
+if FAKE_VIEW_FILE="$TEST_TMP/truncated.json" bash "$collector" OWNER/REPO#1 -o "$TEST_TMP/bad" >"$collect_out" 2>"$collect_err"; then exit 1; fi
+[[ ! -e "$TEST_TMP/bad/manifest.txt" && ! -e "$TEST_TMP/bad/pr-view.json" ]]
+assert_not_contains "$collect_err" 'fixture-hidden'
+: > "$FAKE_GH_LOG"
+if FAKE_RECEIPT_FILE="$TEST_TMP/truncated.json" bash "$poster" OWNER/REPO#1 "$body" "${revisions[@]}" >"$post_out" 2>"$post_err"; then exit 1; fi
+assert_not_contains "$post_err" 'fixture-hidden'
+assert_contains "$post_err" 'Check GitHub before retrying'
+[[ "$(grep -c -- '--method POST' "$FAKE_GH_LOG")" -eq 1 ]]
+printf 'ok 21 - malformed JSON discards the collection and never triggers an automatic retry\n'
+
+mkdir "$TEST_TMP/offline"
+for tool in bash dirname sed tr; do ln -s "$(command -v "$tool")" "$TEST_TMP/offline/$tool"; done
+: > "$FAKE_GH_LOG"
+PATH="$TEST_TMP/offline" bash "$poster" OWNER/REPO#1 "$body" --dry-run >"$post_out" 2>"$post_err"
+assert_contains "$post_out" 'review was not posted'
+assert_contains "$post_out" 'repos/OWNER/REPO/pulls/1/reviews'
+assert_not_contains "$post_out" 'review body'
+[[ ! -s "$FAKE_GH_LOG" ]]
+printf 'ok 22 - command-only preview works without gh or Python\n'
 printf 'All github-pr-review redaction and revision tests passed\n'

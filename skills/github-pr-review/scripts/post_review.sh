@@ -59,13 +59,9 @@ require_gh() {
 source "$SCRIPT_DIR/pr_ref.sh"
 
 print_command() {
-  local arg safe_arg
-  printf 'command:'
-  for arg in "$@"; do
-    safe_arg=$(printf '%s\n' "$arg" | sanitize_stream)
-    printf ' %q' "$safe_arg"
-  done
-  printf '\n'
+  # No free text here. Keep command-only previews available without gh or Python.
+  { printf 'command:'; printf ' %q' "$@"; printf '\n'; } |
+    sed -E 's/(github_pat_|gh[pousr]_)[A-Za-z0-9_]+/\1[REDACTED]/g'
 }
 
 PR_REF=""
@@ -185,6 +181,14 @@ if ! gh auth status --active --hostname github.com >/dev/null 2>&1; then
   die "GitHub CLI is not authenticated. Run 'gh auth login' before posting a review."
 fi
 
+if ! command -v python3 >/dev/null 2>&1; then
+  if [[ "$DRY_RUN" -eq 1 && -z "$COMMIT_SHA" ]]; then
+    warn "Python 3 is not installed; dry-run only validates command construction."
+    show_review_or_finish_preview
+  fi
+  die "Python 3 is required to verify PR revisions."
+fi
+
 account_file=$(mktemp)
 account_err=$(mktemp)
 REDACTION_TEMP_FILES+=("$account_file" "$account_err")
@@ -193,11 +197,10 @@ account=$(cat "$account_file")
 [[ -n "$account" ]] || die "could not determine authenticated GitHub account"
 
 if [[ -n "$COMMIT_SHA" ]]; then
-  command -v python3 >/dev/null 2>&1 || die "Python 3 is required to verify PR revisions."
   target_file=$(mktemp)
   target_err=$(mktemp)
   REDACTION_TEMP_FILES+=("$target_file" "$target_err")
-  capture_command "$target_file" "$target_err" gh pr view "${pr_args[@]}" \
+  capture_command "$target_file" "$target_err" --json gh pr view "${pr_args[@]}" \
     --json number,url,baseRefName,baseRefOid,headRefOid || die "could not verify current PR revisions"
   target=$(python3 -I "$SCRIPT_DIR/review_target.py" <"$target_file")
   IFS=$'\t' read -r repo number head base branch <<<"$target"
@@ -222,7 +225,7 @@ show_review_or_finish_preview
 err_file=$(mktemp)
 out_file=$(mktemp)
 REDACTION_TEMP_FILES+=("$err_file" "$out_file")
-if ! capture_command "$out_file" "$err_file" "${cmd[@]}" <"$BODY_FILE"; then
+if ! capture_command "$out_file" "$err_file" --json "${cmd[@]}" <"$BODY_FILE"; then
   classify_error "$err_file"
   warn "Check GitHub before retrying. The review may already exist."
   print_sanitized_error_file "$err_file"

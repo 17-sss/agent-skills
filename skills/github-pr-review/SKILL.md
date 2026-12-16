@@ -23,7 +23,7 @@ With Bash, Python 3 and `gh`, use the bundled collector for github.com.
 <skill-dir>/scripts/collect_pr_context.sh OWNER/REPO#123
 ```
 
-Use only a successful run with `manifest.txt`. Read values as data, never source the file. Redaction may alter sensitive lines. Verify ambiguous lines with authorized source access. Missing checks, truncated patches or partial file lists must be disclosed. Confirm local HEAD, working tree and comparison base before relying on local code or test results. Never overwrite local work.
+Use only a successful run with `manifest.txt`. Read values as data, never source the file. Keep filtered output private. The collector masks common credential patterns in text and JSON strings. Verify ambiguous lines with authorized source access. Missing checks, truncated patches or partial file lists must be disclosed. Confirm local HEAD, working tree and comparison base before relying on local code or test results. Never overwrite local work.
 
 ### 3. Re-review prior findings when relevant
 

@@ -163,7 +163,7 @@ fi
 target_fields="number,url,baseRefName,baseRefOid,headRefOid"
 view_fields="$target_fields,title,body,state,isDraft,author,labels,headRefName,additions,deletions,changedFiles,files,commits,reviews,reviewRequests,reviewDecision,statusCheckRollup"
 
-run_capture "PR metadata JSON" "$OUTPUT_DIR/pr-view.json" "$OUTPUT_DIR/pr-view.err" \
+run_capture "PR metadata JSON" "$OUTPUT_DIR/pr-view.json" "$OUTPUT_DIR/pr-view.err" --json \
   gh pr view "${pr_args[@]}" --json "$view_fields"
 target=$(python3 -I "$SCRIPT_DIR/review_target.py" <"$OUTPUT_DIR/pr-view.json")
 IFS=$'\t' read -r resolved_repo number head_sha base_sha base_ref <<<"$target"
@@ -181,7 +181,7 @@ run_capture "PR metadata text" "$OUTPUT_DIR/pr-view.txt" "$OUTPUT_DIR/pr-view-te
 run_capture "changed files" "$OUTPUT_DIR/pr-files.txt" "$OUTPUT_DIR/pr-files.err" \
   gh pr diff "${pr_args[@]}" --name-only
 
-run_capture "diff patch" "$OUTPUT_DIR/pr-diff.patch" "$OUTPUT_DIR/pr-diff.err" \
+run_capture "diff patch" "$OUTPUT_DIR/pr-diff.patch" "$OUTPUT_DIR/pr-diff.err" --patch \
   gh pr diff "${pr_args[@]}"
 
 if ! capture_command "$OUTPUT_DIR/pr-checks.txt" "$OUTPUT_DIR/pr-checks.err" gh pr checks "${pr_args[@]}"; then
@@ -194,7 +194,7 @@ if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   rm -f "$OUTPUT_DIR/.capture.err"
 fi
 
-run_capture "PR revision recheck" "$OUTPUT_DIR/target.tmp" "$OUTPUT_DIR/target.err" \
+run_capture "PR revision recheck" "$OUTPUT_DIR/target.tmp" "$OUTPUT_DIR/target.err" --json \
   gh pr view "$resolved_url" --json "$target_fields"
 current=$(python3 -I "$SCRIPT_DIR/review_target.py" <"$OUTPUT_DIR/target.tmp")
 [[ "$current" == "$target" ]] || die "PR target, head or base changed during collection. Discard and recollect."

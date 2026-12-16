@@ -40,11 +40,23 @@ USAGE
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 warn() { printf 'warning: %s\n' "$*" >&2; }
 
-print_command() {
+sanitize_arguments() {
+  # Keep arguments separate even when a title or body contains quotes or newlines.
+  if command -v python3 >/dev/null 2>&1; then
+    printf '%s\0' "$@" | sanitize_stream --args
+    return
+  fi
   local arg safe_arg
-  printf 'command:'
   for arg in "$@"; do
     safe_arg=$(printf '%s\n' "$arg" | sanitize_stream)
+    printf '%s\0' "$safe_arg"
+  done
+}
+
+print_command() {
+  local safe_arg
+  printf 'command:'
+  sanitize_arguments "$@" | while IFS= read -r -d '' safe_arg; do
     printf ' %q' "$safe_arg"
   done
   printf '\n'
@@ -370,6 +382,9 @@ HEAD_OWNER=$(owner_from_head "$HEAD")
 validate_content
 if [[ $USE_REST -eq 1 ]]; then
   validate_rest_content
+  if [[ $PREVIEW -eq 0 ]]; then
+    command -v python3 >/dev/null 2>&1 || die "Python 3 is required for REST creation."
+  fi
 fi
 
 if [[ $PUSH -eq 1 && -z "$REMOTE" ]]; then
@@ -478,7 +493,7 @@ PY
   err_file=$(mktemp)
   out_file=$(mktemp)
   REDACTION_TEMP_FILES+=("$err_file" "$out_file")
-  if ! capture_command "$out_file" "$err_file" gh api -i "$api_path" --method POST --input "$payload"; then
+  if ! capture_command "$out_file" "$err_file" --http-json gh api -i "$api_path" --method POST --input "$payload"; then
     classify_error_file "$err_file"; print_sanitized_error_file "$err_file"; rm -f "$err_file" "$payload"; exit 1
   fi
   response=$(cat "$out_file")
@@ -512,6 +527,6 @@ if [[ -n "$url" ]]; then
   out_file=$(mktemp)
   err_file=$(mktemp)
   REDACTION_TEMP_FILES+=("$out_file" "$err_file")
-  capture_command "$out_file" "$err_file" gh pr view "$url" --json number,url,state,isDraft,headRefName,baseRefName,author || true
+  capture_command "$out_file" "$err_file" --json gh pr view "$url" --json number,url,state,isDraft,headRefName,baseRefName,author || true
   cat "$out_file"
 fi

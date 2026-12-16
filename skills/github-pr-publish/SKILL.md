@@ -150,11 +150,11 @@ Classify failures without overclaiming:
 
 ### `scripts/collect_publish_context.sh`
 
-Read-only context collector. Writes sanitized files to `/tmp/github-pr-publish-*` and never stores tokens.
+Read-only context collector. Keep filtered output private. Python 3 enables filtering inside decoded JSON strings and is required for REST creation. The shell fallback may hide entire values.
 
 ### `scripts/create_pr.sh`
 
-Command renderer and explicit executor. Supports preview, guarded push, CLI creation with optional `--attach`, REST fallback for text and links, and fake CLI tests.
+Command renderer and explicit executor. Supports preview, guarded push, CLI creation with optional `--attach`, REST fallback for text and links, and fake CLI tests. Check the original inputs before publishing. Preview masking leaves the submitted content unchanged.
 
 ## References
 

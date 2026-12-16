@@ -79,7 +79,9 @@ case "${1:-}" in
           cp -- "$input_file" "$FAKE_API_INPUT_COPY"
         fi
       fi
-      printf 'HTTP/2 201 Created\n\n{"html_url":"%s","number":123}\n' "$url"; exit 0
+      printf 'HTTP/2 201 Created\r\nContent-Type: application/json\r\n\r\n'
+      printf '%s\n' '{"body":"GH_TOKEN=\"fixture-hidden-a\"","html_url":"'"$url"'","number":123}'
+      exit 0
     fi
     printf '{}\n'; exit 0
     ;;
@@ -102,7 +104,10 @@ case "${1:-}" in
     if [[ "${2:-}" == "view" ]]; then
       printf '{"number":123,"url":"%s","state":"OPEN","isDraft":false,"headRefName":"feature-branch","baseRefName":"main","author":{"login":"%s"}}\n' "$url" "$account"; exit 0
     fi
-    if [[ "${2:-}" == "list" ]]; then printf '[]\n'; exit 0; fi
+    if [[ "${2:-}" == "list" ]]; then
+      printf '%s\n' '[{"title":"Example token=\u0022fixture-hidden-b\u0022 end","number":123}]'
+      exit 0
+    fi
     if [[ "${2:-}" == "status" ]]; then printf 'No current branch\n'; exit 0; fi
     ;;
 esac

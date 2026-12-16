@@ -68,6 +68,64 @@ assert_not_contains "$out" '--attach'
 assert_not_contains "$FAKE_GIT_LOG" 'push'
 pass 'preview performs no mutation and renders explicit head'
 
+reset_logs
+out="$TEST_TMP/quoted-preview.out"
+run_ok "$out" --repo OWNER/REPO --base main --head OWNER:feature-branch \
+  --title 'Sample GH_TOKEN="fixture-hidden-a"' \
+  --body $'PAT = \'fixture-hidden-b with spaces\' token="fixture-hidden-c"\nGH_TOKEN="fixture-hidden-d\nfixture-hidden-e" tail\nPAT="fixture-hidden-f\\'
+assert_not_contains "$out" 'fixture-hidden'
+assert_contains "$out" 'REDACTED'
+assert_contains "$out" 'tail'
+assert_not_contains "$FAKE_GH_LOG" 'pr create'
+assert_not_contains "$FAKE_GIT_LOG" 'push'
+pass 'preview redacts quoted assignments without publishing'
+
+mkdir "$TEST_TMP/shell-only"
+for tool in bash dirname sed tr awk grep; do ln -s "$(command -v "$tool")" "$TEST_TMP/shell-only/$tool"; done
+PATH="$FAKE_BIN:$TEST_TMP/shell-only" run_ok "$out" --repo OWNER/REPO --base main --head OWNER:feature-branch \
+  --title 'Sample GH_TOKEN="fixture-hidden-a"' --body $'token="fixture-hidden-b\nfixture-hidden-c" tail'
+assert_not_contains "$out" 'fixture-hidden'
+assert_contains "$out" 'tail'
+assert_contains "$out" 'preview: no remote mutation performed'
+assert_not_contains "$FAKE_GH_LOG" 'pr create'
+assert_not_contains "$FAKE_GIT_LOG" 'push'
+pass 'shell-only preview masks multiline assignments without Python'
+
+for preview_path in "$PATH" "$FAKE_BIN:$TEST_TMP/shell-only"; do
+  PATH="$preview_path" run_ok "$out" --repo OWNER/REPO --base main --head OWNER:feature-branch \
+    --title 'compat=true' --body $'GITHUB_TOKEN: fixture-hidden-yaml\n{"token":"fixture-hidden-json","Authorization":"Bearer fixture-hidden-auth"}\ntoken == null'
+  assert_not_contains "$out" 'fixture-hidden'
+  assert_contains "$out" 'compat=true'
+  assert_contains "$out" 'token == null'
+  for example in 'curl --data "{\"token\":\"fixture-hidden-nested\"}"' \
+      $'GITHUB_TOKEN: |\n  fixture-hidden-block\nnext: keep' \
+      $'```diff\n token="start\n-fixture-hidden-old"\n+fixture-hidden-new"\n```'; do
+    PATH="$preview_path" run_ok "$out" --repo OWNER/REPO --base main --head OWNER:feature-branch \
+      --title 'preserve' --body "$example"
+    assert_not_contains "$out" 'fixture-hidden'
+    assert_contains "$out" 'preserve'
+  done
+done
+pass 'previews mask settings while preserving comparisons and unrelated names'
+
+PATH="$TEST_TMP/shell-only" bash -c 'source "$1"; sanitize_stream --json' _ \
+    "$SKILL_DIR/scripts/redaction.sh" >"$TEST_TMP/shell.json" <<'JSON'
+[{"title":"Headers {\"Authorization\":\"Bearer fixture-hidden-title\"}","number":1},
+ {"title":"curl --header \"Authorization: Bearer \\\"fixture-hidden-header\\\"\"","number":2},
+ {"title":"PAT=\"fixture-hidden-open","number":3},{"title":"unchanged token == null","number":4}]
+JSON
+assert_not_contains "$TEST_TMP/shell.json" 'fixture-hidden'
+assert_contains "$TEST_TMP/shell.json" 'unchanged token == null'
+python3 -m json.tool "$TEST_TMP/shell.json" >/dev/null
+pass 'shell-only capture preserves valid JSON with nested or truncated examples'
+
+PATH="$FAKE_BIN:$TEST_TMP/shell-only" run_fail "$out" --repo OWNER/REPO --base main --head OWNER:feature-branch \
+  --title 'REST' --body 'sample' --use-rest --push --remote origin --yes
+assert_contains "$out.err" 'Python 3 is required for REST creation'
+assert_not_contains "$FAKE_GIT_LOG" 'push'
+assert_not_contains "$FAKE_GH_LOG" '--method POST'
+pass 'REST creation without Python stops before a requested push'
+
 media_dir="$TEST_TMP/mobile checkout"
 mkdir "$media_dir"
 before="$media_dir/before.png"
@@ -378,9 +436,16 @@ assert_not_contains "$collect_dir/remotes.txt" 'x-access-token:'
 assert_contains "$collect_dir/remotes.txt" '[REDACTED]'
 assert_private_tree "$collect_dir"
 pass 'publish context collector redacts credentialed remote URLs with private permissions'
+assert_not_contains "$collect_dir/existing-prs.json" 'fixture-hidden'
+python3 - "$collect_dir/existing-prs.json" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as handle:
+    assert json.load(handle) == [{"title": "Example token=[REDACTED] end", "number": 123}]
+PY
+pass 'existing PR titles with encoded quotes stay valid JSON'
 
 cat >"$TEST_TMP/emit-credentials.sh" <<'EOF'
-printf '%s\n' '{"message":"aUtHoRiZaTiOn :  bAsIc   fake-json-secret","quoted":"Authorization: Basic \"fake-json-quoted-secret\"","ok":true}'
+printf '%s\n' '{"message":"aUtHoRiZaTiOn :  bAsIc   fake-json-secret","quoted":"Authorization: Basic \"fake-json-quoted-secret\"","body":"GITHUB_TOKEN=\"fake-json-value\"","ok":true}'
 printf '%s\n' 'Authorization: Bearer fake-bearer-secret' 'AUTHORIZATION: token fake-token-secret' 'Authorization: Bearer "fake-double-secret"' "Authorization: Basic 'fake-single-secret'" 'GITHUB_TOKEN=fake-env-secret' 'https://x-access-token:fake-url-secret@github.com/OWNER/REPO' 'http://user:fake-http-secret@github.com/OWNER/REPO' 'ghp_fakeprefixsecret' >&2
 exit 17
 EOF
@@ -391,7 +456,7 @@ if bash -c 'source "$1"; capture_command "$2" "$3" bash "$4"' _ "$SKILL_DIR/scri
 else
   [[ $? -eq 17 ]] || fail 'capture changed command failure code'
 fi
-for secret in fake-json-secret fake-json-quoted-secret fake-bearer-secret fake-token-secret fake-double-secret fake-single-secret fake-env-secret fake-url-secret fake-http-secret fakeprefixsecret; do
+for secret in fake-json-secret fake-json-quoted-secret fake-json-value fake-bearer-secret fake-token-secret fake-double-secret fake-single-secret fake-env-secret fake-url-secret fake-http-secret fakeprefixsecret; do
   assert_not_contains "$safe_out" "$secret"
   assert_not_contains "$safe_err" "$secret"
 done
@@ -401,10 +466,12 @@ assert_contains "$safe_err" 'http://[REDACTED]@github.com/OWNER/REPO'
 pass 'capture redacts mixed headers and preserves JSON and exit status'
 
 mkdir "$TEST_TMP/fail-bin"
-printf '#!/usr/bin/env bash\nexit 31\n' >"$TEST_TMP/fail-bin/sed"
-chmod +x "$TEST_TMP/fail-bin/sed"
+printf '#!/usr/bin/env bash\nexit 31\n' >"$TEST_TMP/fail-bin/python3"
+chmod +x "$TEST_TMP/fail-bin/python3"
 if PATH="$TEST_TMP/fail-bin:$PATH" bash -c 'source "$1"; capture_command "$2" "$3" bash "$4"' _ "$SKILL_DIR/scripts/redaction.sh" "$TEST_TMP/failed.out" "$TEST_TMP/failed.err" "$TEST_TMP/emit-credentials.sh" >"$TEST_TMP/failed.log" 2>&1; then
   fail 'failed redaction must stop capture'
+else
+  [[ $? -eq 125 ]] || fail 'unexpected redaction failure code'
 fi
 [[ ! -e "$TEST_TMP/failed.out" && ! -e "$TEST_TMP/failed.err" ]] || fail 'failed redaction left output files'
 assert_not_contains "$TEST_TMP/failed.log" fake-bearer-secret

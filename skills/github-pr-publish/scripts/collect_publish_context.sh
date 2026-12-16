@@ -90,7 +90,7 @@ if [[ -n "$REPO" ]]; then
   repo_args+=("$REPO")
 fi
 
-run_capture "repository metadata" "$OUTPUT_DIR/repo-view.json" "$OUTPUT_DIR/repo-view.err" \
+run_capture "repository metadata" "$OUTPUT_DIR/repo-view.json" "$OUTPUT_DIR/repo-view.err" --json \
   gh repo view "${repo_args[@]}" --json nameWithOwner,visibility,defaultBranchRef,url || true
 
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
@@ -104,7 +104,7 @@ if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
 fi
 
 if [[ -n "$REPO" ]]; then
-  capture_command "$OUTPUT_DIR/existing-prs.json" "$OUTPUT_DIR/existing-prs.err" \
+  capture_command "$OUTPUT_DIR/existing-prs.json" "$OUTPUT_DIR/existing-prs.err" --json \
     gh pr list --repo "$REPO" --head "$(git branch --show-current 2>/dev/null || true)" --json number,title,url,state || true
 else
   capture_command "$OUTPUT_DIR/pr-status.txt" "$OUTPUT_DIR/pr-status.err" gh pr status || true

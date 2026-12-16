@@ -6,6 +6,7 @@ Agent-neutral workflow for safely publishing GitHub pull requests with `gh`, loc
 
 - GitHub CLI `gh`
 - Local `git`
+- Python 3 for REST creation. The regular CLI path also works without Python.
 - A logged-in GitHub CLI session for private repos or actual PR creation
 
 ## Workflow Highlights
@@ -21,7 +22,9 @@ Agent-neutral workflow for safely publishing GitHub pull requests with `gh`, loc
 - Checks the active authenticated `gh` identity so expired inactive accounts do not block a valid session
 - Supports private repos through authenticated `gh` and clear SSO, auth, permission, private not-found, and validation diagnostics
 - Includes fake `gh`/`git` tests that prove no mutation by default and no token leakage
-- Captures command output through package-local redaction before writing private context or error files; a redaction failure stops execution
+- Filters command output before writing private context or error files. A filter failure stops execution. Without Python the shell filter may hide an entire affected JSON string or preview argument.
+
+Filtering applies to local previews and captured output. Check the actual title, body and files for sensitive information before authorizing publication.
 
 ## Optional visual comparison
 
@@ -110,6 +113,7 @@ skills/github-pr-publish/scripts/create_pr.sh \
 - `scripts/collect_publish_context.sh` - Read-only sanitized context collector
 - `scripts/create_pr.sh` - Preview-first command builder and explicit executor
 - `scripts/redaction.sh` - Package-local fail-closed output capture shared by the two scripts
+- `scripts/redact.py` - Filters common credentials in text and decoded JSON strings using the Python standard library
 - `tests/` - Fake `gh`/`git` harness and command-construction tests
 - `references/` - Optional visual comparison guide, CLI/API behavior and agent adapters
 - `agents/openai.yaml` - Codex Skills UI metadata only

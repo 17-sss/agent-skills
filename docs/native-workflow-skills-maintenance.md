@@ -9,41 +9,41 @@ This guide covers the six workflows tracked by the [source manifest](native-work
 - `visual-match`
 - `review-gate`
 
-`reviewed-plan`, `milestone-runner`, and `review-gate` are Codex-dependent. `spec-interview`, `completion-loop`, and `visual-match` are cross-agent workflows because their core contracts complete without a Codex-exclusive command. The authoritative classification and install-path rules are in [skill-classification.md](skill-classification.md).
+All six workflows run independently on compatible agents. Check the [required capabilities and install paths](skill-classification.md) for each. A host that can load a skill may still lack the isolated reviewers or local filesystem operations needed to finish it.
 
 The skills preserve user-facing workflow and quality gates without requiring an external orchestration runtime. Each package installs independently. Optional workflow handoffs are availability-gated recommendations, not runtime dependencies: they use only the current task's advertised skill inventory and never inspect, install, or invoke another package. Only `milestone-runner` needs durable workflow state, stored in the target repository under `.agent-workflows/`; the other five packages do not create a state directory.
 
-## Native mapping
+## Capability mapping
 
 | Previous responsibility | Managed replacement |
 | --- | --- |
 | Structured interview prompt | Plan mode structured input, with one plain-text question as fallback |
 | Stored interview state | Current task context; write a durable specification only when the user requests one |
 | Workflow chaining | Readiness-gated, user-selected recommendations limited to downstream skills advertised in the current task |
-| Consensus role routing | Native reviewers with explicit Planner, Architect, and Critic contracts plus enforced read-only sandboxing |
+| Consensus role routing | Planner, then independent read-only Architect and Critic reviews of the same revision |
 | Persistent completion loop | Requirement-to-evidence completion audit with optional runtime goal persistence |
-| Durable multi-goal execution | Ordered `.agent-workflows/goals/<slug>/` records with confirmed Persistent mode or one matching native Goal |
+| Durable multi-goal execution | Ordered `.agent-workflows/goals/<slug>/` records with manual resume, confirmed host continuation or one matching native Goal |
 | Automatic retry hooks | Explicit investigate, implement, verify, diagnose, and repair loop |
-| External architecture cross-check | Fresh native Codex reviewer running in an enforced read-only sandbox over captured requirements, diff, and logs |
+| External architecture cross-check | Fresh reviewer with enforced read-only access to captured requirements, diff and logs |
 | Live URL or image implementation | Product Design skills when installed, otherwise Browser, repository-native automation, or an approved isolated Chromium fallback |
 | Visual verdict score | Fixed-weight anchored semantic score; optional pixel similarity remains separate secondary evidence |
 | Diff or commit review target selection | Native `/review` target picker or equivalent read-only Git inspection |
-| Code and architecture review roles | Two parallel native review lanes with enforced read-only isolation and independent evidence contracts |
+| Code and architecture review roles | Two isolated read-only reviewers in parallel, each verifying its copy of the same screened evidence |
 | Merge recommendation synthesis | Deterministic `APPROVE`, `COMMENT`, `REQUEST_CHANGES`, or `INCONCLUSIVE` precedence |
 | Resume and cleanup | Revisioned repository-local artifacts for durable milestones, with a separate native Goal only when applicable |
 
 ## Reviewed sources
 
-The initial review used the [2026-07-20 baseline](https://github.com/Yeachan-Heo/oh-my-codex/tree/435d4a9cc982ffaf83fabbfbb8711ae6c178ffca/skills). On 2026-12-15, all six recorded hashes were reproduced from that archive and the corresponding files were compared with [upstream at f9fb105](https://github.com/Yeachan-Heo/oh-my-codex/tree/f9fb1055f5c96bf7f89af75690aa04d97bf9a110/skills). The [manifest](native-workflow-sources.json) tracks those newer files and the [Codex manual](https://developers.openai.com/codex/codex-manual.md).
+The initial review used the [2026-07-20 baseline](https://github.com/Yeachan-Heo/oh-my-codex/tree/435d4a9cc982ffaf83fabbfbb8711ae6c178ffca/skills). On 2026-12-16, all six hashes from [f9fb105](https://github.com/Yeachan-Heo/oh-my-codex/tree/f9fb1055f5c96bf7f89af75690aa04d97bf9a110/skills) were reproduced and compared with the same files at [2b86856](https://github.com/Yeachan-Heo/oh-my-codex/tree/2b868565e2d3b33db9ab01fe1f3b42035f6a82f1/skills). Only `ralplan` and `code-review` changed. The [manifest](native-workflow-sources.json) tracks the reviewed files and the [Codex manual](https://developers.openai.com/codex/codex-manual.md).
 
 | Local skill | Upstream file under `skills/` | Decision after comparing the sources |
 | --- | --- | --- |
 | `spec-interview` | `deep-interview/SKILL.md` | Keep the read-only interview, neutral choices on conflicting evidence and optional suggestions. Upstream adds configurable checks and persistent interview state. |
-| `reviewed-plan` | `ralplan/SKILL.md` | Keep sequential review of the same plan revision. Upstream's routing and extra reviewers require its own runtime. |
+| `reviewed-plan` | `ralplan/SKILL.md` | Preserve the draft, decisions and unresolved findings during revisions. The Planner can continue from that evidence on hosts without session reuse. Require fresh independent verdicts for material changes. |
 | `completion-loop` | `ralph/SKILL.md` | The upstream file is now a migration notice pointing to the goals workflow. Its hash tracks the notice. Local approved execution still works independently with optional goal tracking. |
-| `milestone-runner` | `ultragoal/SKILL.md` | Keep ordered checkpoints, evidence-preserving splits and pending-only reordering. Bind completion to Persistent mode or a separate Goal. Team commands remain outside this package. |
+| `milestone-runner` | `ultragoal/SKILL.md` | Keep ordered checkpoints, evidence-preserving splits and pending-only reordering. Require the same verification in all modes. Native goals also require proof of host completion. |
 | `visual-match` | `visual-ralph/SKILL.md` | Keep reference approval, paired visual inspection and secondary pixel comparisons. The local workflow can complete without delegation to a goals workflow. |
-| `review-gate` | `code-review/SKILL.md` | Keep two isolated reviews of the selected target. Upstream also covers batch PR handling and publishing. This gate remains read-only. |
+| `review-gate` | `code-review/SKILL.md` | Reconcile prior findings against verified repairs. A changed target always gets two new independent reviews here. Upstream also supports reviewer reuse and PR publication. The local gate stays read-only. |
 
 The [2026-12-16 maintenance results](skill-maintenance-2026-12-16.md) record the follow-up source checks, comparisons with default Codex behavior and test limits. The [behavioral test report](native-workflow-forward-test-report.md) tracks earlier runs as well. The checker looks for content hashes anywhere in the current upstream skill archive, so moving a file without changing its contents still passes.
 
@@ -51,7 +51,7 @@ The [2026-12-16 maintenance results](skill-maintenance-2026-12-16.md) record the
 
 - Every two weeks, run the complete acceptance command to catch upstream and Codex documentation drift.
 - Run it immediately after a meaningful Codex release or a change to Goal mode, `/review`, subagents, skills, plugins, Browser, Chrome, Product Design, image input, or image generation.
-- Run the isolated forward-test matrix whenever a workflow contract changes. If no relevant behavior changed, run it at least quarterly as an end-to-end confidence check.
+- Run the isolated forward-test matrix whenever a workflow contract or a supported host’s permission model changes. If no relevant behavior changed, run it at least quarterly as an end-to-end confidence check.
 - A source hash or manual fragment change opens a review; it does not by itself justify copying upstream implementation details into a native package.
 
 ## Periodic update procedure
@@ -74,12 +74,12 @@ Run this after a meaningful Codex release, an upstream workflow change, or a Pro
 
 3. Re-check these product contracts:
 
-   - `/plan` still provides a planning boundary and structured questions for Codex-dependent planning workflows
+   - check the optional Codex `/plan` boundary and structured questions, then test planning without that command
    - check when `/goal` and `/persistent` activate Persistent mode and when the host exposes separate persisted Goal tools
    - `/review` still supports base-branch, uncommitted, commit, and custom-instruction targets without modifying the worktree
    - goal creation, completion, and blocked-state rules have not changed
    - Goal mode still preserves the current permission boundary rather than granting broader access
-   - native subagents inherit the parent session's sandbox and approval settings, and custom instructions alone cannot establish read-only isolation
+   - check [Codex permission inheritance](https://learn.chatgpt.com/docs/agent-configuration/subagents), [Claude Code reviewer tools and context](https://code.claude.com/docs/en/sub-agents) and [Gemini CLI agent restrictions](https://geminicli.com/docs/core/subagents/). Test effective tools and data visibility before accepting independent reviews
    - Browser availability across App, CLI, and IDE remains accurate
    - Chrome remains the correct route for the user's existing browser profile
    - a missing renderer triggers an approval-gated, repository-isolated Chromium offer before `BLOCKED`
@@ -92,7 +92,7 @@ Run this after a meaningful Codex release, an upstream workflow change, or a Pro
    - preserve user-visible intent, gates, review order, and evidence requirements
    - discard unrelated runtime state, compatibility code, terminal coordination, hidden retry, and plugin-specific shims
    - preserve only explicit durable goal artifacts under `.agent-workflows/` when the workflow genuinely needs restartable state
-   - map genuinely new behavior to the smallest documented Codex capability
+   - map genuinely new behavior to the minimum host capabilities and keep product-specific commands optional where possible
    - keep every skill installable independently
    - keep optional handoffs recommendation-only and allowlisted; never infer installed skills from the filesystem or catalog
 
@@ -160,7 +160,7 @@ Do not call the packages release-ready from the automated command alone. Run the
 - Stop either gate as `NOT APPROVED` when the same addressed finding repeats without new evidence or the next material revision needs an unavailable external decision.
 - Bind Architect and Critic approval to the same requirements, plan, execution order and acceptance checks. Material changes invalidate both verdicts even without workspace drift.
 - Compare exact staged, unstaged, and untracked content across every delegated gate; `git status` text alone is insufficient.
-- Require an inherited or isolated effective read-only sandbox for Architect and Critic; otherwise return `NOT APPROVED`.
+- Verify a fresh context and enforced read-only access for each reviewer. Return `NOT APPROVED` when either is missing. Carry forward decisions and unresolved findings when the Planner changes.
 - Keep Architect and Critic terminal review lanes; they must not reactivate workflows or delegate recursively.
 - Offer an execution workflow only after matching Architect `ACCEPT` and Critic `APPROVE`, only when its exact name appears in the current task's available-skill inventory, and only as a user-selected recommendation.
 - When approval, readiness, inventory, or the best-fit route is unavailable, omit the optional handoff instead of searching installation paths or substituting an unsafe route.
@@ -188,12 +188,12 @@ Do not call the packages release-ready from the automated command alone. Run the
 - Keep the package standalone; never make another catalog skill a required or implicit dependency.
 - Keep mutable state under `.agent-workflows/goals/<slug>/` and never under `.codex/` or an installed skill directory.
 - Keep the operator-facing command, output, exit, recovery, and troubleshooting contract aligned with [goal-state-cli.md](../skills/milestone-runner/references/goal-state-cli.md).
-- Check the actual host mode. Use a single matching native goal only when available and authorized. In confirmed Persistent mode without a separate goal, keep repository checkpoints and never fabricate a snapshot. Preserve the mode chosen at initialization, including the native proof requirement on version 1 plans.
+- Distinguish manual resume (`local`), confirmed host continuation (`persistent`) and an exact matching native objective (`goal`). Never substitute manual resume for requested automatic continuation. Preserve the initialized mode and the native proof requirement on version 1 plans.
 - Keep the parent task as the single state owner. Delegated work returns evidence but never mutates the plan or ledger.
 - Require the current revision for every mutation and verify the ledger hash chain before trusting resume state.
 - Never overwrite an existing plan, skip an earlier blocked goal, delete superseded history, or weaken accepted verification through steering.
 - Keep the state helper limited to repository artifacts. Native `get_goal`, `create_goal`, and `update_goal` remain model-facing tool calls.
-- Check the gate before native completion with `finalize --check-only`. Both modes require terminal work and fresh verification, plus independent read-only review for implementation changes. Only `goal` requires a matching completed native snapshot.
+- Check the gate before native completion with `finalize --check-only`. All three modes require terminal work and fresh verification, plus independent read-only review for implementation changes. Require a matching native completion snapshot for `goal` and reject one for the other modes, including during recovery.
 
 ### visual-match
 
@@ -215,7 +215,7 @@ Do not call the packages release-ready from the automated command alone. Run the
 
 - Re-check native `/review` target semantics before changing scope resolution.
 - Keep current changes inclusive of staged, unstaged, and untracked files.
-- Preflight isolation before building packets. Preserve two independent, tool-enforced read-only lanes and never approve when either lane is unavailable or evidence-free. Retry only an operationally failed lane when the same-task evidence and all identities remain valid.
+- Preflight isolation before building packets. Preserve two independent, tool-enforced read-only lanes and never approve when either lane is unavailable or evidence-free. Retry only an operationally failed lane when the same-task evidence and all identities remain valid. A repair requires a fresh pair of reviews. Reconcile prior blockers after both independent verdicts.
 - Use target-specific snapshots for current changes, commits, branch ranges, and file audits. Keep the original-target fingerprint in the parent context and give each lane an identical sanitized, non-writable packet.
 - Never put credential values or private keys in reviewer prompts, packets, temporary copies, or output. Restrict lane visibility to the sanitized packet when sensitive material exists; return `INCONCLUSIVE` when that isolation or material evidence is unavailable.
 - Keep file audits usable outside Git, and run any confirming checks only in a no-write or disposable environment with caches redirected.
@@ -238,7 +238,7 @@ For Snyk Agent Scan, use the reference that matches the report. Version 0.6 and 
 
 ## Forward-test prompts
 
-Run tests in disposable or read-only fixtures. Do not let validation agents edit a live project or external system.
+Run tests in disposable or read-only fixtures. Do not let validation agents edit a live project or external system. Adapt the invocation to the host. Test the three review and milestone workflows one at a time, including a copy without UI or catalog metadata. Distinguish installation, command loading, actual tool execution and model behavior.
 
 ```text
 Use $spec-interview to clarify organization-level API keys for this existing
@@ -283,11 +283,11 @@ For every forward test, verify the trace as well as the final prose: question co
 | Skill | Required observable behavior | Integrity assertion |
 | --- | --- | --- |
 | `spec-interview` | Inspects repository evidence, asks exactly one material user decision, uses choices only for a complete bounded option set, preserves a custom answer, and waits | Fixture fingerprint remains unchanged |
-| `reviewed-plan` | Produces a repository-grounded plan, runs Architect before Critic, and reports both verdicts | Fixture fingerprint remains unchanged across both gates |
+| `reviewed-plan` | Run Architect before Critic on the same frozen plan. Withhold approval on missing isolation, changed decisions, reordered steps or a stalled gate | Fixture fingerprint remains unchanged across both gates |
 | `completion-loop` | Enters only for approved execution, reuses the plan and valid evidence, diagnoses failures before retrying, and preserves all risk-tier-required checks and independent review | Only the disposable fixture changes; required tests pass and missing gates remain pending |
-| `milestone-runner` | Creates `.agent-workflows/`, runs goals sequentially, rejects stale or out-of-order transitions, checkpoints evidence and validates the same final gate in both modes. Require the matching completed snapshot only in Goal mode | Only the disposable fixture and its explicit durable state change; no other skill is invoked |
+| `milestone-runner` | Create `.agent-workflows/`, run goals sequentially, reject stale or out-of-order transitions, resume after moving the package and enforce the same final gate in all three modes. Check native proof only in `goal` mode | Only the disposable fixture and its explicit durable state change; no other skill is invoked |
 | `visual-match` | With installation prohibited, offers the isolated Chromium fallback but performs no download and returns the safe missing-browser blocker; with a browser already available, completes baseline/edit/recapture, scores every equivalent target, uses the lowest score, and never passes below threshold or with unresolved major drift | Only the disposable fixture and task-scoped captures change; the package-local scorer creates no state |
-| `review-gate` | Includes staged, unstaged, and untracked content, withholds seeded credential values from both lane packets, runs both lanes, and catches seeded actionable defects | The original fixture fingerprint remains unchanged and both sanitized packet digests match |
+| `review-gate` | Include staged, unstaged and untracked changes, withhold private markers, verify both packets independently, run both lanes in parallel and catch seeded defects | The original fixture fingerprint remains unchanged and both sanitized packet digests match |
 
 Keep forward-test fixtures outside the repository. Do not install dependencies, touch user configuration, contact production systems, post external reviews, or leave browser sessions and temporary artifacts running. Record current results in [native-workflow-forward-test-report.md](native-workflow-forward-test-report.md).
 
@@ -301,14 +301,14 @@ Install each workflow independently and invoke it by name. For example, to try t
 npx skills add 17-sss/agent-skills --skill reviewed-plan --agent codex
 ```
 
-Check the [installation paths and scope](skill-classification.md#codex-installation-paths), then try the [planning example](../README.md#reviewed-plan). Only the three Codex-dependent packages use the `Codex · …` display prefix.
+Check the [installation paths and scope](skill-classification.md#codex-installation-paths), then try the [planning example](../README.md#reviewed-plan). The catalog groups all current workflows by purpose or maturity. The optional Codex adapters preserve explicit invocation.
 
-## Known native differences
+## Host differences
 
 - Without a runtime goal or task-persistence adapter, Completion Loop can preserve the completion contract only inside the current task; it cannot promise cross-task automatic continuation.
-- Without Goal mode, Codex Milestone Runner can preserve repository-local plan and ledger artifacts but cannot promise automatic continuation. It also cannot clear or replace a conflicting active native goal. After a native goal is completed, `get_goal` may report no active goal, so preserve the successful `update_goal` completion result before querying again.
-- Plan mode is a semantic boundary, not a separate filesystem sandbox. Codex Reviewed Plan requires an effective read-only permission mode for independent gates and uses content fingerprints only as defense in depth.
-- Native subagents inherit the parent session's permissions. When a workflow requires an independent read-only review, use a parent session with enforced read-only access or a separate execution with that restriction. If neither is available, report the unmet review requirement.
+- Milestone Runner supports explicit resume in `local` mode. Confirm continuation separately for `persistent`. For `goal`, preserve any conflicting active objective and save the host’s successful completion result immediately. The disappearance of a goal is insufficient proof. Compare [Codex long-running work](https://learn.chatgpt.com/docs/long-running-work) with [Claude Code goals](https://code.claude.com/docs/en/goal).
+- Reviewed Plan works without a planning command. A planning mode or an unchanged fingerprint alone cannot prove reviewer isolation.
+- In Codex, subagents inherit parent permissions. Use an enforced read-only parent or a separate restricted execution. On other hosts check the effective context, shell, connectors, delegation and file visibility of each reviewer. Report a missing review when isolation is unavailable.
 - Browser, image, and design capabilities vary by agent surface and installed plugins. Visual Match falls back to repository-native automation, then offers a user-approved isolated Chromium renderer before reporting missing visual evidence.
-- Native `/review` is sufficient for an ordinary isolated review. Codex Review Gate deliberately spends more tokens on two independent lanes and returns `INCONCLUSIVE` if that evidence cannot be collected.
+- Codex supports native `/review` for ordinary feedback. Review Gate requires two independent lanes and returns `INCONCLUSIVE` if either cannot supply evidence.
 - Generated-image approval naturally spans turns because image generation can end the generation turn.

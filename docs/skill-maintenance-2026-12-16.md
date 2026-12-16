@@ -66,7 +66,7 @@ The [skills CLI](https://github.com/vercel-labs/skills) 1.11.0 listed eight grou
 - [Claude Code](https://code.claude.com/docs/en/skills) 2.1.341 listed each skill and loaded the full body on `/name`. Both CLI probes sent requests only to a local test receiver in an isolated network namespace and stopped before inference. Gemini CLI coverage was limited to installation.
 - All 12 packages with executable helpers passed their respective suites using only the installed package and tests, with the checkout, global skills, network and `agents/openai.yaml` unavailable. The nine Python suites reran 126 of the repository tests. The Git helper fixtures ran separately. These runs used Python 3.10 and Bash. Source tests still check the audio invocation policy and Project Chronicle metadata separately.
 
-The 14 shared skills depend on the capabilities in the catalog. Loading `reviewed-plan`, `milestone-runner` or `review-gate` elsewhere does not supply the Codex review or execution facilities those three workflows require.
+At `db56c5f`, 14 skills were shared and three required Codex. The [subsequent cross-agent tests](native-workflow-forward-test-report.md#2026-12-16-cross-agent-workflows) cover the updated `reviewed-plan`, `milestone-runner` and `review-gate` packages.
 
 ## Checks and remaining coverage
 

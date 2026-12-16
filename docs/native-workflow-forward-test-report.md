@@ -2,6 +2,26 @@
 
 This file records behavioral evidence that cannot be established by schema validation alone. Tests run only in disposable Git repositories under `/tmp`; no dependency installation, external write, user-configuration change, or production access is allowed.
 
+## 2026-12-16 cross-agent workflows
+
+The [catalog](skill-classification.md#audited-inventory) now lists 17 independently installable skills in seven groups. These checks cover the three packages moved out of the Codex group after the earlier maintenance pass.
+
+| Standalone package | Observed behavior |
+| --- | --- |
+| `reviewed-plan` 0.7.0 | Two fresh read-only Codex sessions reviewed a Python API plan. Architect returned `ACCEPT` before Critic received the same revision and returned `APPROVE`. The packet and workspace fingerprints stayed unchanged. Separate decision cases covered unavailable isolation, reordered steps, approval and the five-iteration limit. |
+| `review-gate` 0.5.0 | Two parallel reviewers independently checked identical packet hashes. Both caught a regression rejecting zero in an inclusive range. Correctness returned `REQUEST_CHANGES` and architecture returned `BLOCK`. A synthetic private marker stayed out of both packets and traces. After repair and clarification of refund ownership, two new sessions returned `APPROVE` and `CLEAR`. Parent checks reproduced the boundary failure and verified both fixes. |
+| `milestone-runner` 0.3.0 | Two separate `local` runs completed at revision 6. The documentation run verified exact bytes and recorded why review was unnecessary. The implementation run reproduced a failing boundary test, passed all four tests after repair and received an independent read-only review before finalization. |
+
+Codex CLI 0.178.0 reviewer processes used separate directories and restricted permission profiles. Preflight allowed packet reads and denied adjacent fixture reads, writes and direct network connections. Delegation, apps, browser tools, plugins and memory were disabled. A harness coordinated the roles. No automatic delegation by a different host was assumed.
+
+The skills CLI 1.11.0 copied each package separately for Codex, Claude Code and Gemini CLI. File contents and executable bits matched the source except for catalog-only `metadata.json`. In isolated Linux fixtures without the agent CLIs or UI metadata, all 12 fingerprint tests and 24 milestone state tests passed.
+
+Offline request capture verified explicit-only loading in Codex. With scripted local responses, Claude Code 2.1.341 expanded each slash command, read all five bundled references across the three packages, distinguished matching and changed packets and finished a `local` plan started using the `.agents/skills` copy. Both installations validated the result.
+
+For reviewer delivery, a Linux harness mounted a single read-only packet per process, blocked outside network access and checked each digest before launching Claude Code. It rejected a mismatched digest. Five fresh processes exposed only `Read` and could read the supplied packet but could not read an adjacent fixture. The harness ran Architect then Critic, overlapped both change reviewers and ran one implementation reviewer. These checks exercised isolation and delivery with scripted tool calls. Claude model inference, Gemini execution and live native goal mutations were not tested.
+
+The original readers and the new helper accepted completed and resumable version 1 `goal` and version 2 `goal` and `persistent` fixtures. Native completion responses were simulated. The new helper also rejects missing or unexpected native proof and inconsistent final evidence during validation and interrupted-write recovery, even with a valid hash chain.
+
 ## 2026-12-16 local maintenance and isolated Codex checks
 
 The [maintenance report](skill-maintenance-2026-12-16.md) covers the six managed workflows, a GitHub re-review simulation, UI audits and rendered interaction checks. The run includes enforced read-only reviews, a two-stage Persistent workflow using local state and real Chromium captures. All 17 packages also passed separate installation and explicit loading checks in Codex and Claude Code. The loading tests stopped before model inference. Native Goal writes, non-Codex model behavior and public registry rescans remain unverified. Earlier open items below describe their original revisions.

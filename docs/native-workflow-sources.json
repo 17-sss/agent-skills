@@ -3,13 +3,13 @@
   "upstream": {
     "repository": "https://github.com/Yeachan-Heo/oh-my-codex.git",
     "ref": "refs/heads/main",
-    "reviewed_commit": "f9fb1055f5c96bf7f89af75690aa04d97bf9a110",
+    "reviewed_commit": "2b868565e2d3b33db9ab01fe1f3b42035f6a82f1",
     "skills": {
       "spec-interview": {
         "sha256": "1b5fd35fe1450bc5f5ee1fe0c59688a7fa335d76747a054fea144b532e54d014"
       },
       "reviewed-plan": {
-        "sha256": "89e3a8d00547230b8d01fdddf38c249a1e0ee3e68e7e90a8f9b1643f43b82cd2"
+        "sha256": "a6df4f5c082a1ab69360524c3d00bb1709b95b3b8b7475c7c4bfca1aa299098e"
       },
       "completion-loop": {
         "sha256": "1cc239daa9d1c034aa0cb4e4fd6246f1453128c57b3004963b63ba39083b58dd"
@@ -18,7 +18,7 @@
         "sha256": "f18a5a68667877e50d752782aba270aa776eef107971aaea270d5c9b6da2e1bd"
       },
       "review-gate": {
-        "sha256": "f471c60892ab6c321ee98e44fa8b963141e4246f83a301264b49bd9260edcb7e"
+        "sha256": "f365dd4c07752b9b4294014b531908bf2952d1b70f821647a66619cd9a871f5c"
       },
       "milestone-runner": {
         "sha256": "b9c194fb9ba4877c44add7e5c7df415341a91e5baddf24a1336ac49875804e46"
